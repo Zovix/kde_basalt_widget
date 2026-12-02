@@ -65,45 +65,56 @@ PlasmoidItem {
     // ------------------------------------------------------------------
     // Popup / desktop (full) representation
     // ------------------------------------------------------------------
+    // No nested layouts and no Repeater here on purpose: the nested
+    // ColumnLayout/RowLayout + Repeater delegate pattern (and the layout-engine
+    // attached-property reads during setExpanded) has crashed plasmashell
+    // before (QGridLayoutEngine -> qmlAttachedPropertiesObject). Flat
+    // single-level layout + anchor-positioned rows avoids that class of bug
+    // without changing the visual design.
     fullRepresentation: ColumnLayout {
         id: fullView
 
         implicitWidth: 260
-        spacing: Kirigami.Units.smallSpacing
+        spacing: Kirigami.Units.smallSpacing / 2
 
-        // ---- header: dot + model ----
-        RowLayout {
+        // ---- header: dot + model + status (one flat row, anchored) ----
+        Item {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            Layout.preferredHeight: 42
 
             Rectangle {
-                Layout.alignment: Qt.AlignVCenter
-                Layout.preferredWidth: 11
-                Layout.preferredHeight: 11
+                id: dot
+                width: 11
+                height: 11
                 radius: 5.5
                 color: root.dotColor
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 1
+            Text {
+                id: headerModel
+                anchors.left: dot.right
+                anchors.leftMargin: Kirigami.Units.smallSpacing
+                anchors.top: parent.top
+                width: parent.width - 11 - Kirigami.Units.smallSpacing
+                text: metrics.serverReachable ? (metrics.modelName || "Basalt") : "Basalt"
+                font.bold: true
+                elide: Text.ElideRight
+                color: Kirigami.Theme.textColor
+            }
 
-                Text {
-                    Layout.fillWidth: true
-                    text: metrics.serverReachable ? (metrics.modelName || "Basalt") : "Basalt"
-                    font.bold: true
-                    elide: Text.ElideRight
-                    color: Kirigami.Theme.textColor
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: metrics.serverReachable ? metrics.statusText
-                        : (root.starting ? "Starting the server…" : "Stopped")
-                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                    color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
-                    elide: Text.ElideRight
-                }
+            Text {
+                id: headerStatus
+                anchors.left: dot.right
+                anchors.leftMargin: Kirigami.Units.smallSpacing
+                anchors.top: headerModel.bottom
+                width: parent.width - 11 - Kirigami.Units.smallSpacing
+                text: metrics.serverReachable ? metrics.statusText
+                    : (root.starting ? "Starting the server…" : "Stopped")
+                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+                elide: Text.ElideRight
             }
         }
 
@@ -111,39 +122,84 @@ PlasmoidItem {
             Layout.fillWidth: true
         }
 
-        // ---- metrics: label on the left, value on the right ----
-        ColumnLayout {
+        // ---- metrics: label on the left, value on the right (no Repeater) ----
+        Item {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing / 2
 
-            Repeater {
-                model: [
-                    { label: "Prefill", value: metrics.prefillText, show: true },
-                    { label: "Decode",  value: metrics.decodeText,  show: true },
-                    { label: "Queued",  value: String(metrics.queuedRequests), show: metrics.queuedRequests > 0 }
-                ]
-                delegate: RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
-                    visible: modelData.show
+            readonly property int metricsHeight: 26 * 2 + (metrics.queuedRequests > 0 ? 26 : 0)
 
-                    Text {
-                        Layout.preferredWidth: 64
-                        text: modelData.label
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                        color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
-                        elide: Text.ElideRight
-                    }
+            Layout.preferredHeight: metricsHeight
 
-                    Text {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignRight
-                        text: modelData.value
-                        font.family: "monospace"
-                        color: Kirigami.Theme.textColor
-                        elide: Text.ElideRight
-                    }
-                }
+            Text {
+                id: rowPrefillLabel
+                anchors.left: parent.left
+                width: 64
+                anchors.top: parent.top
+                text: "Prefill"
+                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+                elide: Text.ElideRight
+            }
+            Text {
+                id: rowPrefillValue
+                anchors.left: rowPrefillLabel.right
+                anchors.leftMargin: Kirigami.Units.smallSpacing
+                anchors.right: parent.right
+                anchors.verticalCenter: rowPrefillLabel.verticalCenter
+                horizontalAlignment: Text.AlignRight
+                text: metrics.prefillText
+                font.family: "monospace"
+                color: Kirigami.Theme.textColor
+                elide: Text.ElideRight
+            }
+
+            Text {
+                id: rowDecodeLabel
+                anchors.left: parent.left
+                width: 64
+                anchors.top: rowPrefillLabel.bottom
+                anchors.topMargin: 0
+                text: "Decode"
+                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+                elide: Text.ElideRight
+            }
+            Text {
+                id: rowDecodeValue
+                anchors.left: rowDecodeLabel.right
+                anchors.leftMargin: Kirigami.Units.smallSpacing
+                anchors.right: parent.right
+                anchors.verticalCenter: rowDecodeLabel.verticalCenter
+                horizontalAlignment: Text.AlignRight
+                text: metrics.decodeText
+                font.family: "monospace"
+                color: Kirigami.Theme.textColor
+                elide: Text.ElideRight
+            }
+
+            Text {
+                id: rowQueuedLabel
+                anchors.left: parent.left
+                width: 64
+                anchors.top: rowDecodeLabel.bottom
+                visible: metrics.queuedRequests > 0
+                text: "Queued"
+                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+                elide: Text.ElideRight
+            }
+            Text {
+                id: rowQueuedValue
+                anchors.left: rowQueuedLabel.right
+                anchors.leftMargin: Kirigami.Units.smallSpacing
+                anchors.right: parent.right
+                anchors.verticalCenter: rowQueuedLabel.verticalCenter
+                horizontalAlignment: Text.AlignRight
+                visible: metrics.queuedRequests > 0
+                text: String(metrics.queuedRequests)
+                font.family: "monospace"
+                color: Kirigami.Theme.textColor
+                elide: Text.ElideRight
             }
         }
 
