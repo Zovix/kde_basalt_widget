@@ -7,7 +7,7 @@
         ],
         "Category": "System Information",
         "Description": "Toggle the Basalt LLM Inference Engine and show live prefill/decode throughput.",
-        "Icon": "network-server",
+        "Icon": "org.kde.basaltwidget",
         "Id": "org.kde.basaltwidget",
         "Name": "Basalt LLM Widget",
         "Version": "0.1.0"

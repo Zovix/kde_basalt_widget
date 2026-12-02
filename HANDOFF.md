@@ -27,10 +27,11 @@ popup-size doc reconciled, git repo initialized).
 
 No time-sensitive state lives in this file. Pending items are recorded in the
 **"Known gaps / pending work"** section of `MILESTONES.md` (priority-ordered):
-optional polish (icon/version; i18n deliberately deferred) and the manual
-qmllint. Everything else — the switchWidth warning (live-verified), the config dialog and popup
-(eyeballed by the user on 2026-12-01), git, the qmllint pass, and the CMake warning cleanup —
-is closed.
+optional polish (version bump beyond 0.1.0; i18n deliberately deferred).
+Everything else — the switchWidth warning (live-verified), the config dialog
+and popup (eyeballed by the user on 2026-12-01), the crash-on-expand fix
+(verified by the user), the icon (approved by the user, deployed), git, the
+qmllint pass, and the CMake warning cleanup — is closed.
 
 ## Do NOT
 

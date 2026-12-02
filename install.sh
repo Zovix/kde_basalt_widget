@@ -18,6 +18,13 @@ cmake --install "$BUILD" --prefix "$HOME/.local"
 mkdir -p "$PLASMOID_DIR"
 cp -a "$ROOT/package/." "$PLASMOID_DIR/"
 
+# Install the widget icon into the user icon theme (metadata.json references
+# it by name, "org.kde.basaltwidget", resolved via the standard icon theme).
+ICON_SRC="$ROOT/package/contents/images/icon.svg"
+ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
+mkdir -p "$ICON_DIR"
+cp -a "$ICON_SRC" "$ICON_DIR/$PLUGIN_ID.svg"
+
 # Make plasmashell (re)load the plugin from the local install.
 # Two places, because Plasma 6 starts plasmashell as a *systemd user service*
 # and that manager does not read plasma-workspace/env:

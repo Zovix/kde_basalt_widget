@@ -163,14 +163,7 @@ is blocking — the widget is working and verified.
    HANDOFF.md records the same values.
 3. ~~No git repo~~ — **FIXED 2026-12-01**: the repo is now a git repo, with the
    initial commit in `master`.
-4. **Optional polish** — real icon (packaged, deployed to the user icon
-   theme, but **pending user approval**); version bump beyond 0.1.0; and a
-   full re-run of the `plasmawindowed --smoke-test` isolated-run check after the
-   popup rewrite. **i18n is deliberately deferred** (decided 2026-12-01): the
-   widget is English-only, single-user, and the full pipeline (pot/lrelease,
-   locale install rules, metadata per-language keys, C++ status-string
-   translation) is not worth the up-front cost yet. Revisit when the widget
-   gains a wider audience.
+4. **Optional polish** — ~~real icon~~ **DONE 2026-12-01** (`package/contents/images/icon.svg`, installed into the user icon theme via install.sh, referenced from `metadata.json` by `Icon: org.kde.basaltwidget`; KDE K inside the Basalt hexagon ring); version bump beyond 0.1.0; and a full re-run of the `plasmawindowed --smoke-test` isolated-run check after the popup rewrite. **i18n is deliberately deferred** (decided 2026-12-01): the widget is English-only, single-user, and the full pipeline (pot/lrelease, locale install rules, metadata per-language keys, C++ status-string translation) is not worth the up-front cost yet. Revisit when the widget gains a wider audience.
 5. ~~Lint pass~~ — **DONE 2026-12-01**. `qmllint` ships in
    `qt6-declarative` (`/usr/lib/qt6/bin/qmllint`, not on PATH). Manual run is
    clean: `CompactRepresentation.qml` and `MetricsPoller.qml` produce zero
