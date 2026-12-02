@@ -163,13 +163,21 @@ is blocking — the widget is working and verified.
    HANDOFF.md records the same values.
 3. ~~No git repo~~ — **FIXED 2026-12-01**: the repo is now a git repo, with the
    initial commit in `master`.
-4. **Optional polish** — i18n strings, real icon (metadata still uses
-   `network-server`), version bump beyond 0.1.0, and a full re-run of the
-   `plasmawindowed --smoke-test` isolated-run check after the popup rewrite.
-5. **Lint pass** — `qmllint` is optional and not on PATH in this shell; a manual
-   `qmllint -I /usr/lib/qt6/qml -I ~/.local/lib64/qml package/contents/ui/main.qml`
-   (and `CompactRepresentation.qml` / `MetricsPoller.qml`) would catch typos in
-   Plasma/Kirigami APIs. Functional logic is covered by
+4. **Optional polish** — real icon (metadata still uses `network-server`),
+   version bump beyond 0.1.0, and a full re-run of the `plasmawindowed
+   --smoke-test` isolated-run check after the popup rewrite. **i18n is
+   deliberately deferred** (decided 2026-12-01): the widget is English-only,
+   single-user, and the full pipeline (pot/lrelease, locale install rules,
+   metadata per-language keys, C++ status-string translation) is not worth the
+   up-front cost yet. Revisit when the widget gains a wider audience.
+5. ~~Lint pass~~ — **DONE 2026-12-01**. `qmllint` ships in
+   `qt6-declarative` (`/usr/lib/qt6/bin/qmllint`, not on PATH). Manual run is
+   clean: `CompactRepresentation.qml` and `MetricsPoller.qml` produce zero
+   warnings; `main.qml` reports only the two expected categories — 2
+   `missing-property` on the KConfig map (`runScript`/`port`) and ~35
+   `unqualified` on IDs used from outer scopes inside nested components.
+   `pragma ComponentBehavior: Bound` would silence the `unqualified` notes —
+   deliberately left alone for now. Functional logic is covered by
    `tests/poller_test.sh` (20 checks) and `tests/panel_size_test.sh` (10 checks).
 
 ## Milestone 6 — Panel layout: widget overlapped its neighbour ✅ FIXED (verified on the live panel)
