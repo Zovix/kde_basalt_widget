@@ -6,7 +6,7 @@ Milestone 7 (2026-12-01) documented the remaining defect: the widget starts the
 server with `QProcess::startDetached` from inside the `plasma-plasmashell.service`
 systemd user unit. The spawned process inherits that unit's cgroup, so any
 `systemctl --user restart plasma-plasmashell.service` reaps it (verified:
-pidfile goes stale, running server ends up external/unmanaged). README/MILESTONES
+pidfile goes stale, running server ends up external/unmanaged). README/plans/milestones.md
 record this as "accepted" with Option 2 — a `systemd-run --user` transient unit —
 as the documented fix. This plan implements Option 2.
 
@@ -88,7 +88,7 @@ Launch and manage the server as the transient user unit `basalt-server.service`:
 - `src/basalttoggle.h` — drop pidfile state?, add unit-name constant + systemctl helpers
 - `src/basalttoggle.cpp` — rework start/stop/liveness; keep legacy pidfile path as fallback
 - `README.md` — replace "Restart plasmashell kills the widget-started server" callout with the new behavior; update install/restart notes
-- `MILESTONES.md` — Milestone 7: mark Option 2 implemented (date, how verified)
+- `plans/milestones.md` — Milestone 7: mark Option 2 implemented (date, how verified)
 - `HANDOFF.md` — append update section
 
 ## Reuse
@@ -103,7 +103,7 @@ Launch and manage the server as the transient user unit `basalt-server.service`:
 - [x] Step 1: Rework `BasaltToggle`: unit-based start/stop, 2 s liveness query, legacy pidfile fallback
 - [x] Step 2: Rebuild plugin + redeploy (`./install.sh`, no server restart)
 - [x] Step 3: Verify (user): real start → server alive, plasmashell restart → server still alive; real stop → server gone, pidfile gone
-- [x] Step 4: Docs (README/MILESTONES/HANDOFF)
+- [x] Step 4: Docs (README/plans/milestones.md)
 
 ## Verification
 

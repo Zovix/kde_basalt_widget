@@ -1,4 +1,4 @@
-# MILESTONES — Basalt LLM Widget (Plasma 6)
+# Milestones — Basalt LLM Widget (Plasma 6)
 
 Overall goal: a Plasma 6 desktop widget that toggles the local Basalt LLM
 Inference Engine (started via `~/Builds/basalt/run-inkling2.sh`, port 8080)
