@@ -27,11 +27,11 @@ PlasmoidItem {
     }
 
     // ---- size hints for Plasma's panel/desktop layout ----
-    // Re-derived once the representation is assigned; literal defaults at
-    // startup avoid an undefined-assignment warning from switchWidth/Height,
-    // which are plain properties evaluated before compactRepresentation exists.
-    readonly property int panelWidth: compactRepresentation ? compactRepresentation.implicitWidth : 200
-    readonly property int panelHeight: compactRepresentation ? compactRepresentation.implicitHeight : 40
+    // `compactRepresentation` is a QQmlComponent, not the item — reading
+    // `.implicitWidth` off it yields undefined. `compactRepresentationItem`
+    // is the actual (readonly) item, null until the representation is created.
+    readonly property int panelWidth: compactRepresentationItem ? compactRepresentationItem.implicitWidth : 200
+    readonly property int panelHeight: compactRepresentationItem ? compactRepresentationItem.implicitHeight : 40
     implicitWidth: panelWidth
     implicitHeight: panelHeight
     switchWidth: panelWidth

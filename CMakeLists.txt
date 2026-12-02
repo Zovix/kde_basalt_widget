@@ -8,6 +8,7 @@ qt_standard_project_setup(REQUIRES 6.5)
 qt_add_qml_module(basalttoggle
     URI org.kde.basaltwidget
     VERSION 1.0
+    OUTPUT_DIRECTORY org/kde/basaltwidget
     SOURCES
         src/basalttoggle.cpp
         src/basalttoggle.h
@@ -27,4 +28,5 @@ qt_query_qml_module(basalttoggle QMLDIR plugin_qmldir
 install(TARGETS ${plugin_target} basalttoggle
         DESTINATION lib64/qml/${plugin_targetpath})
 install(FILES ${plugin_qmldir} ${plugin_typeinfo}
-        DESTINATION lib64/qml/${plugin_targetpath})
+        DESTINATION lib64/qml/${plugin_targetpath}
+        BUILD_DEPENDS basalttoggle)

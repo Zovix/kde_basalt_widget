@@ -145,12 +145,15 @@ hard-coded colours → `Kirigami.Theme.textColor`, layout-managed `width/height`
 Recorded by the 2026-12-01 review pass; in priority order. Nothing on this list
 is blocking — the widget is working and verified.
 
-1. ~~Cosmetic QML warning in the journal~~ — **FIXED 2026-12-01**. The
-   `switchWidth`/`switchHeight` bindings no longer depend on the not-yet-assigned
-   `compactRepresentation`: `main.qml` derives a `panelWidth`/`panelHeight`
-   pair (literal defaults `200`/`40` until the representation is assigned) and
-   binds `implicitWidth/Height` and `switchWidth/Height` to those readonly
-   properties, so nothing is read as undefined at binding-evaluation time.
+1. ~~Cosmetic QML warning in the journal~~ — **FIXED 2026-12-01 (v2)**.
+   The original fix was incomplete: `compactRepresentation` is a
+   `QQmlComponent`, not the item, so `.implicitWidth` on it is always
+   `undefined` (the warning reappeared at `panelWidth`/`panelHeight` lines).
+   The real source is the readonly `compactRepresentationItem`:
+   `main.qml` now derives `panelWidth`/`panelHeight` from it (literal
+   defaults `200`/`40` while it is still null) and binds
+   `implicitWidth/Height` and `switchWidth/Height` to those. Verified by the
+   live install — see below.
 2. **Config dialog never opened post-popup-rewrite** — still pending (needs a
    human to open *Configure* on the live applet): `configGeneral.qml` has not
    been eyeballed since the popup rework, and the applet has no config overrides.

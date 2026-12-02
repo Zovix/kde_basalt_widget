@@ -61,8 +61,10 @@ optional polish (i18n/icon/version), and the manual qmllint.
   instead.
 - **Identifier clash in plasmoid QML**: `toggle` is a bad id inside the plasmoid
   scope (throws on use); `basaltToggle` / `metrics` / `root` are safe.
-- QML components are found at `<importpath>/org/kde/basaltwidget/qmldir`; never
-  point import paths at `build/` (it does not mirror the URI).
+- QML components are found at `<importpath>/org/kde/basaltwidget/qmldir`;
+  never point import paths at `build/` (it mirrors the URI since the
+  `OUTPUT_DIRECTORY` fix, but the installed-layout copy under `~/.local/` is
+  the canonical one — install.sh is the only supported path).
 - `Kirigami.Units.fontMetrics` does not exist; use `Kirigami.Theme.defaultFont` /
   `.smallFont`. `Kirigami.Theme.textColor` works in both plasmashell and a bare
   `QQmlEngine`.
