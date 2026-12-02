@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(plasma-basalt-widget VERSION 0.1.1 LANGUAGES CXX)
+project(plasma-basalt-widget VERSION 0.2.0 LANGUAGES CXX)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Qml)
 
