@@ -5,8 +5,11 @@
     <kcfgfile name=""/>
 
     <group name="General">
-        <entry name="runScript" type="String">
-            <default>/home/theely/Builds/basalt/run-inkling2.sh</default>
+        <entry name="installPath" type="String">
+            <default></default>
+        </entry>
+        <entry name="runScriptName" type="String">
+            <default></default>
         </entry>
         <entry name="port" type="Int">
             <default>8080</default>

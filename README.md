@@ -25,6 +25,12 @@ Then add the widget via *Add Widgets… → Basalt LLM Widget*.
 Stopping the server terminates model serving — only do it when you mean it.
 The widget only polls `/metrics` read-only every 2 s.
 
+## Configuration
+
+Right-click the widget → *Configure*. Set the **install path** (the Basalt
+directory containing the run scripts) and pick a `run-*.sh` script from the
+drop-down. Port defaults to `8080`. See [Configuration](docs/configuration.md).
+
 ## Documentation
 
 - [Architecture](docs/architecture.md) — components, QML and C++ module notes

@@ -9,7 +9,9 @@ PlasmoidItem {
     id: root
 
     // ---- config ----
-    readonly property string runScript: plasmoid.configuration.runScript || ""
+    readonly property string installPath: (plasmoid.configuration.installPath || "").replace(/\/+$/, "")
+    readonly property string runScriptName: plasmoid.configuration.runScriptName || ""
+    readonly property string runScript: (installPath && runScriptName) ? installPath + "/" + runScriptName : ""
     readonly property int port: {
         var p = plasmoid.configuration.port
         return (typeof p === "number" && p > 0) ? p : 8080
@@ -231,7 +233,7 @@ PlasmoidItem {
                     return "Started outside the widget — the widget will not stop it."
                 }
                 if (!metrics.serverReachable && root.runScript.length === 0) {
-                    return "Set the run script in the widget settings to enable Start."
+                    return "Set the install path and run script in the widget settings to enable Start."
                 }
                 if (!metrics.serverReachable && basaltToggle.action !== "idle") {
                     return basaltToggle.action
