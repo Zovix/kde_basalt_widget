@@ -6,9 +6,12 @@
   </a>
 </p>
 
-A Plasma 6 widget that talks to a local [Basalt](https://github.com/jesdga95/basalt)
-LLM Inference Engine:
+A Plasma 6 widget that toggles a local [Basalt](https://github.com/jesdga95/basalt)
+LLM Inference Engine.
 
+I got tired of using CLI to start and stop Basalt on my gaming PC so I slopped this together.
+
+What it does:
 - toggle the Basalt server on/off, with an indicator dot (green = serving),
 - show the model currently served,
 - show live prefill / decode throughput in tokens/s.
