@@ -27,8 +27,9 @@ popup-size doc reconciled, git repo initialized).
 
 No time-sensitive state lives in this file. Pending items are recorded in the
 **"Known gaps / pending work"** section of `MILESTONES.md` (priority-ordered):
-the never-opened config dialog (needs a human to eyeball *Configure*),
-optional polish (i18n/icon/version), and the manual qmllint.
+optional polish (i18n/icon/version) and the manual qmllint. Everything else —
+the switchWidth warning (live-verified), the config dialog and popup (eyeballed
+by the user on 2026-12-01), git — is closed.
 
 ## Do NOT
 

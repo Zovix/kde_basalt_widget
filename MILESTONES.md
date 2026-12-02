@@ -154,15 +154,13 @@ is blocking — the widget is working and verified.
    defaults `200`/`40` while it is still null) and binds
    `implicitWidth/Height` and `switchWidth/Height` to those. Verified by the
    live install — see below.
-2. **Config dialog never opened post-popup-rewrite** — still pending (needs a
-   human to open *Configure* on the live applet): `configGeneral.qml` has not
-   been eyeballed since the popup rework, and the applet has no config overrides.
-   Verify the dialog renders; confirm the default `runScript` and `port` are
-   still valid. Popup size drift is reconciled as of 2026-12-01: the live
-   appletsrc holds `popupWidth=298, popupHeight=120` (applet 127, container 23)
-   and HANDOFF.md records the same values — no drift. NOTE: 120 px is tight
-   for the full representation (header + 2–3 metrics rows + button + hint,
-   ~150–180 px) — worth eyeballing and, if clipped, bumping the popup.
+2. ~~Config dialog never opened post-popup-rewrite~~ — **FIXED 2026-12-01**.
+   Both verified visually by the user on the live applet: the *Configure*
+   dialog renders (General category, default `runScript`, port 8080, both hints,
+   OK/Apply/Cancel) and the full popup renders cleanly at 298×120 — no clipping,
+   no size bump needed. The popup-size drift is reconciled: the live appletsrc
+   holds `popupWidth=298, popupHeight=120` (applet 127, container 23) and
+   HANDOFF.md records the same values.
 3. ~~No git repo~~ — **FIXED 2026-12-01**: the repo is now a git repo, with the
    initial commit in `master`.
 4. **Optional polish** — i18n strings, real icon (metadata still uses
