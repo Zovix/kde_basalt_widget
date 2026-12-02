@@ -1,5 +1,11 @@
 # Basalt LLM Widget (Plasma 6)
 
+<p align="center">
+  <a href="package/contents/images/icon.svg">
+    <img src="package/contents/images/icon.svg" alt="Basalt LLM Widget icon" width="120">
+  </a>
+</p>
+
 A Plasma 6 widget that talks to a local [Basalt](https://github.com/jesdga95/basalt)
 LLM Inference Engine:
 
@@ -37,6 +43,8 @@ Builds the QML module, then installs:
 
 - plugin → `~/.local/lib64/qml/org/kde/basaltwidget/`
 - plasmoid → `~/.local/share/plasma/plasmoids/org.kde.basaltwidget/`
+- icon → `~/.local/share/icons/hicolor/scalable/apps/org.kde.basaltwidget.svg`
+  (referenced by name in `metadata.json`)
 - `QML_IMPORT_PATH` in `~/.config/environment.d/kde-plasma-qml-import.conf` **and**
   `~/.config/plasma-workspace/env/basalt-widget.sh`. Both are needed:
   Plasma 6 runs plasmashell as a *systemd user service* (which only reads
@@ -77,11 +85,21 @@ Finally add the widget through *Add Widgets… → Basalt LLM Widget*.
                             #           than the panel slot it asks for
 ```
 
-Lint (optional, but catches typos in Plasma/Kirigami APIs):
+Lint (optional, but catches typos in Plasma/Kirigami APIs). `qmllint` ships
+in `qt6-declarative` but is not on `PATH` in most distros; on this machine it
+lives at `/usr/lib/qt6/bin/qmllint`:
 
 ```sh
-qmllint -I /usr/lib/qt6/qml -I ~/.local/lib64/qml package/contents/ui/main.qml
+/usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml -I ~/.local/lib64/qml \
+    package/contents/ui/main.qml \
+    package/contents/ui/CompactRepresentation.qml \
+    package/contents/ui/MetricsPoller.qml
 ```
+
+`CompactRepresentation.qml` and `MetricsPoller.qml` lint clean; `main.qml`
+reports only the two expected categories — `missing-property` notes on the
+KConfig map (`runScript`/`port`) and `unqualified` notes on IDs used from
+outer scopes inside nested components.
 
 ## Configuration
 
@@ -91,6 +109,16 @@ Right-click the widget → *Configure*:
   `/home/theely/Builds/basalt/run-inkling2.sh`). The script `exec`s the server,
   so the spawned PID *is* the server PID.
 - **Port** — metrics port (default `8080`).
+
+## Notes on the QML (post-crash)
+
+The **full representation avoids nested `ColumnLayout`/`RowLayout` and
+`Repeater` delegates** on purpose. The nested-layout + Repeater pattern
+segfaulted Qt's layout engine (`QGridLayoutEngine` →
+`qmlAttachedPropertiesObject`) when the popup expanded, crashing plasmashell
+(2026-12-01). The popup is now a flat single-level layout with anchor-positioned
+rows and static metric rows (Queued row toggled via `visible:`), keeping the
+same visual design.
 
 ## Notes on the C++ QML module
 
