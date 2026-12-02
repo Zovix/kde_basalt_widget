@@ -7,7 +7,7 @@ Plasma 6 plasmoid (`package/`, QML) + a small C++ QML module (`src/`).
 | `src/basalttoggle.{h,cpp}` | C++ `BasaltToggle` (QML_ELEMENT): launch the run script via `systemd-run --user` (transient unit `basalt-server.service`, survives plasmashell restarts), `systemctl --user stop` on Stop (SIGTERM, 10 s grace, automatic SIGKILL), expose `running` / `managed` / `action`. Pidfile only kept as a legacy fallback for pre-2026-12-01 servers. |
 | `package/contents/ui/MetricsPoller.qml` | polls `GET http://127.0.0.1:<port>/metrics` every 2 s and turns the JSON into display strings. Pure QML, unit-tested. |
 | `package/contents/ui/main.qml` | `PlasmoidItem`: `compactRepresentation` (panel) + `fullRepresentation` (popup/desktop). |
-| `package/contents/config/*`, `ui/configGeneral.qml` | settings: `runScript`, `port`. |
+| `package/contents/config/*`, `ui/configGeneral.qml` | settings: `installPath`, `runScriptName` (default run script), `port`. |
 
 Only a server the widget itself started is ever signalled (`managed`). A server
 started outside the widget is reported as such and its Stop button is disabled.

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Qt.labs.folderlistmodel
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.kirigami as Kirigami
@@ -12,6 +13,11 @@ PlasmoidItem {
     readonly property string installPath: (plasmoid.configuration.installPath || "").replace(/\/+$/, "")
     readonly property string runScriptName: plasmoid.configuration.runScriptName || ""
     readonly property string runScript: (installPath && runScriptName) ? installPath + "/" + runScriptName : ""
+
+    // ---- popup run-script selector (session-only, not persisted) ----
+    property string popupScriptName: ""
+    readonly property string effectiveScriptName: popupScriptName.length > 0 ? popupScriptName : runScriptName
+    readonly property string effectiveRunScript: (installPath && effectiveScriptName) ? installPath + "/" + effectiveScriptName : ""
     readonly property int port: {
         var p = plasmoid.configuration.port
         return (typeof p === "number" && p > 0) ? p : 8080
@@ -42,7 +48,7 @@ PlasmoidItem {
     // ---- derived state ----
     readonly property bool starting: !metrics.serverReachable && basaltToggle.running
     readonly property bool canStop: metrics.serverReachable && basaltToggle.managed
-    readonly property bool canStart: !metrics.serverReachable && !basaltToggle.running && runScript.length > 0
+    readonly property bool canStart: !metrics.serverReachable && !basaltToggle.running && effectiveRunScript.length > 0
     readonly property color dotColor: metrics.serverReachable ? "#3ddc84"
         : (starting ? "#f5c518" : "#7f8388")
 
@@ -209,6 +215,61 @@ PlasmoidItem {
             Layout.fillWidth: true
         }
 
+        // ---- run script selector (session-only, disabled while running) ----
+        // Lists run-*.sh files directly inside the install path.
+        FolderListModel {
+            id: popupScriptsModel
+            folder: root.installPath !== "" ? "file://" + root.installPath : ""
+            nameFilters: ["run-*.sh"]
+            showDirs: false
+            showDotAndDotDot: false
+            showHidden: false
+            sortField: FolderListModel.Name
+
+            onStatusChanged: {
+                // The model loads asynchronously; only act on a finished
+                // load, otherwise the selection would be lost before the
+                // scripts are listed.
+                if (popupScriptsModel.status !== FolderListModel.Ready) {
+                    return
+                }
+                if (root.popupScriptName === "") {
+                    return
+                }
+                for (let i = 0; i < popupScriptsModel.count; ++i) {
+                    if (popupScriptsModel.get(i, "fileName") === root.popupScriptName) {
+                        scriptCombo.currentIndex = i
+                        return
+                    }
+                }
+                // Selection is no longer present in this directory.
+                scriptCombo.currentIndex = -1
+                root.popupScriptName = ""
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: "Run script"
+            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+            color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+            visible: popupScriptsModel.count > 0 || root.popupScriptName.length > 0
+        }
+
+        PlasmaComponents.ComboBox {
+            id: scriptCombo
+            Layout.fillWidth: true
+            model: popupScriptsModel
+            textRole: "fileName"
+            currentIndex: -1
+            enabled: !metrics.serverReachable && !basaltToggle.running
+            onCurrentTextChanged: {
+                if (currentText !== root.popupScriptName) {
+                    root.popupScriptName = currentText
+                }
+            }
+        }
+
         // ---- start / stop ----
         PlasmaComponents.Button {
             id: actionButton
@@ -220,7 +281,7 @@ PlasmoidItem {
                 if (metrics.serverReachable) {
                     basaltToggle.stop()
                 } else {
-                    basaltToggle.start(root.runScript)
+                    basaltToggle.start(root.effectiveRunScript)
                 }
             }
         }
@@ -232,7 +293,7 @@ PlasmoidItem {
                 if (metrics.serverReachable && !basaltToggle.managed) {
                     return "Started outside the widget — the widget will not stop it."
                 }
-                if (!metrics.serverReachable && root.runScript.length === 0) {
+                if (!metrics.serverReachable && root.effectiveRunScript.length === 0) {
                     return "Set the install path and run script in the widget settings to enable Start."
                 }
                 if (!metrics.serverReachable && basaltToggle.action !== "idle") {

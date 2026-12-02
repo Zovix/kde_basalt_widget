@@ -101,7 +101,7 @@ Kirigami.FormLayout {
     // ---- run script drop-down ----
     PlasmaComponents.ComboBox {
         id: scriptCombo
-        Kirigami.FormData.label: "Run script:"
+        Kirigami.FormData.label: "Default run script:"
         model: scriptsModel
         textRole: "fileName"
         currentIndex: -1
