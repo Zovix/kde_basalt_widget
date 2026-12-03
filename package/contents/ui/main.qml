@@ -13,6 +13,10 @@ PlasmoidItem {
     readonly property string installPath: (plasmoid.configuration.installPath || "").replace(/\/+$/, "")
     readonly property string runScriptName: plasmoid.configuration.runScriptName || ""
     readonly property string runScript: (installPath && runScriptName) ? installPath + "/" + runScriptName : ""
+    // FolderListModel falls back to the process' current directory when its
+    // folder is empty or unresolvable, and neither ~ nor relative paths are
+    // expanded, so a script listing only means anything for an absolute path.
+    readonly property bool installPathUsable: installPath.startsWith("/")
 
     // ---- popup run-script selector (session-only, not persisted) ----
     property string popupScriptName: ""
@@ -54,9 +58,11 @@ PlasmoidItem {
 
     toolTipMainText: metrics.serverReachable ? (metrics.modelName || "Basalt")
         : (starting ? "Basalt — starting" : "Basalt — stopped")
+    // The backend starts out with action "idle"; the user-facing word for that
+    // is "Stopped" (an error string is passed through verbatim).
     toolTipSubText: metrics.serverReachable
         ? (metrics.statusText + "\nPrefill " + metrics.prefillText + "   Decode " + metrics.decodeText)
-        : basaltToggle.action
+        : (basaltToggle.action === "idle" ? "Stopped" : basaltToggle.action)
 
     // ------------------------------------------------------------------
     // Panel (compact) representation  (see CompactRepresentation.qml for the
@@ -219,7 +225,7 @@ PlasmoidItem {
         // Lists run-*.sh files directly inside the install path.
         FolderListModel {
             id: popupScriptsModel
-            folder: root.installPath !== "" ? "file://" + root.installPath : ""
+            folder: root.installPathUsable ? "file://" + root.installPath : ""
             nameFilters: ["run-*.sh"]
             showDirs: false
             showDotAndDotDot: false
@@ -230,7 +236,8 @@ PlasmoidItem {
                 // The model loads asynchronously; only act on a finished
                 // load, otherwise the selection would be lost before the
                 // scripts are listed.
-                if (popupScriptsModel.status !== FolderListModel.Ready) {
+                if (popupScriptsModel.status !== FolderListModel.Ready
+                        || !root.installPathUsable) {
                     return
                 }
                 if (root.popupScriptName === "") {
@@ -253,13 +260,20 @@ PlasmoidItem {
             text: "Run script"
             font.pixelSize: Kirigami.Theme.smallFont.pixelSize
             color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
-            visible: popupScriptsModel.count > 0 || root.popupScriptName.length > 0
+            visible: root.installPathUsable
+                && (popupScriptsModel.count > 0 || root.popupScriptName.length > 0)
         }
 
         PlasmaComponents.ComboBox {
             id: scriptCombo
             Layout.fillWidth: true
-            model: popupScriptsModel
+            // Same condition as the label above: with no install path (or no
+            // run-*.sh in it) there is nothing to pick, and a lone empty
+            // drop-down is just noise. The model stays unbound while the path is
+            // unusable so the folder model can not list the CWD instead.
+            visible: root.installPathUsable
+                && (popupScriptsModel.count > 0 || root.popupScriptName.length > 0)
+            model: root.installPathUsable ? popupScriptsModel : null
             textRole: "fileName"
             currentIndex: -1
             enabled: !metrics.serverReachable && !basaltToggle.running
@@ -292,6 +306,10 @@ PlasmoidItem {
             text: {
                 if (metrics.serverReachable && !basaltToggle.managed) {
                     return "Started outside the widget — the widget will not stop it."
+                }
+                if (!metrics.serverReachable && root.installPath.length > 0
+                        && !root.installPathUsable) {
+                    return "Install path must be an absolute path (no ~ or relative paths)."
                 }
                 if (!metrics.serverReachable && root.effectiveRunScript.length === 0) {
                     return "Set the install path and run script in the widget settings to enable Start."

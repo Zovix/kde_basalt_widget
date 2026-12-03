@@ -10,13 +10,20 @@ throughput. Architecture:
   compact + popup/desktop full representation), `contents/ui/MetricsPoller.qml`
   (polls `GET http://127.0.0.1:<port>/metrics` every 2 s, JSON→display strings),
   `contents/ui/CompactRepresentation.qml`, config in `contents/config/*` +
-  `ui/configGeneral.qml` (`runScript`, `port`).
+  `ui/configGeneral.qml` (`installPath`, `runScriptName`, `port`).
 - `src/basalttoggle.{h,cpp}` — C++ `BasaltToggle` (`QML_ELEMENT`): launches the
   run script via `systemd-run --user` (transient unit `basalt-server.service`),
   `systemctl --user stop` on Stop (SIGTERM, 10 s grace, automatic SIGKILL).
-  Exposes `running` / `managed` / `action`. Pidfile is a legacy fallback only.
+  State comes from `unitState()` (raw `systemctl --user is-active` output:
+  active / inactive / activating / deactivating / **failed**); Start first runs
+  `systemctl --user reset-failed`, because a unit left in `failed` makes
+  systemd-run refuse that unit name forever. `action` is rewritten whenever the
+  observed unit state changes, so an old error cannot outlive the state that
+  caused it. Exposes `running` / `managed` / `action`. Pidfile is legacy only.
+  `BASALT_WIDGET_UNIT` overrides the unit name — a test seam (`tests/toggle_test.sh`).
 - `CMakeLists.txt` — `qt_add_qml_module` (URI `org.kde.basaltwidget`).
 - `tests/` — `poller_test.sh` (20 checks), `panel_size_test.sh` (10 checks),
+  `toggle_test.sh` (27 checks: C++ lifecycle vs fake systemctl/systemd-run),
   `qml_probe.cpp` (tiny QML runner).
 
 ## Setup / build / install
@@ -40,10 +47,17 @@ systemctl --user restart plasma-plasmashell.service
 ## Tests / lint
 
 ```sh
+./tests/toggle_test.sh      # 27 checks: BasaltToggle lifecycle against FAKE systemctl /
+                            #           systemd-run + BASALT_WIDGET_UNIT, so the real
+                            #           basalt-server.service is never named (asserted)
 ./tests/poller_test.sh      # 20 checks: MetricsPoller.qml vs fake /metrics + dead port
 ./tests/panel_size_test.sh  # 10 checks: CompactRepresentation never paints wider
                             #           than the panel slot it asks for
 ```
+
+`toggle_test.sh` needs `moc`, which is not on `PATH` here and not in
+`/usr/lib/qt6/bin` or `/usr/lib/qt6/libexec` either — it is **`/usr/lib/qt6/moc`**
+(override with `MOC=/path/to/moc`).
 
 Lint (qmllint ships in `qt6-declarative` but is not on `PATH` on this machine):
 
@@ -51,11 +65,17 @@ Lint (qmllint ships in `qt6-declarative` but is not on `PATH` on this machine):
 /usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml -I ~/.local/lib64/qml \
     package/contents/ui/main.qml \
     package/contents/ui/CompactRepresentation.qml \
-    package/contents/ui/MetricsPoller.qml
+    package/contents/ui/MetricsPoller.qml \
+    package/contents/ui/configGeneral.qml \
+    package/contents/config/config.qml
 ```
 
-Expected `main.qml` notes only: `missing-property` on the KConfig map
-(`runScript`/`port`) and `unqualified` on IDs used from outer scopes.
+Expected baseline: `main.qml` = 3 × `missing-property` on the KConfig map
+(`installPath` / `runScriptName` / `port`) plus ~52 × `unqualified` on IDs used
+from outer scopes; the other four files are clean (qualify calls into the page
+root — `page.reconcileSelection()` — to keep `configGeneral.qml` that way).
+Two further QML warnings that show up in the journal are Plasma's own, not ours
+— see *Known upstream QML warnings* in `docs/testing.md` before chasing them.
 
 ## Hard constraints / safety
 
@@ -81,6 +101,24 @@ Expected `main.qml` notes only: `missing-property` on the KConfig map
   `systemctl --user restart plasma-plasmashell.service`.
 - **The `qml`/`qml6` CLI hangs on this machine** — use `tests/qml_probe.cpp`
   instead.
+- **`FolderListModel` falls back to the process' current directory** when its
+  `folder` is empty or cannot be resolved: a bogus path reports `Ready` with the
+  CWD entries listed, and `FolderListModel.Error` is not exposed to QML at all.
+  Never treat `count` as meaningful unless the path is absolute — `main.qml` and
+  `configGeneral.qml` gate on `installPathUsable` and leave the combo's `model`
+  null otherwise.
+- Config-dialog `cfg_<key>` aliases must target a property, and they may target
+  one on the page root itself (`property alias cfg_runScriptName:
+  page.runScriptNameValue`). Do **not** park the value on a child `Item` of a
+  `Kirigami.FormLayout`: the Item is laid out as an extra empty form row (+8 px).
+- **A config page needs a padded root.** `Kirigami.FormLayout` has no `padding`
+  or `*Margin` property at all, and `Layout.topMargin` on it is inert, because
+  `Kirigami.ScrollablePage` (the base of `KCM.SimpleKCM`) puts children in a
+  plain `Item`, not a Layout. Root the page in `KCM.SimpleKCM`
+  (`org.kde.kcmutils`, already in Plasma) and put the insets on an `Item` wrapper
+  with `anchors.fill` + `anchors.topMargin` — SimpleKCM only adds its own 6 px
+  Breeze margin, and `topPadding` etc. are bound internally and cannot be
+  overridden from the instance.
 - Identifier clash in plasmoid QML: `toggle` is a bad id inside the plasmoid
   scope; `basaltToggle` / `metrics` / `root` are safe.
 - QML components are found at `<importpath>/org/kde/basaltwidget/qmldir`; never

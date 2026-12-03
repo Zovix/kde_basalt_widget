@@ -2,7 +2,8 @@
 
 Requirements:
 
-- Plasma 6 at runtime (provides `org.kde.plasma.*`, Kirigami).
+- Plasma 6 at runtime (provides `org.kde.plasma.*`, `org.kde.kirigami`, and
+  `org.kde.kcmutils` — the config page roots itself in `KCM.SimpleKCM`).
 - Build: Qt6 ≥ 6.5 dev files (`Qt6::Core`, `Qt6::Qml`) + CMake ≥ 3.20. No ECM, no KF6 dev headers.
 - Tests: `python3` (fake metrics server) and a C++ compiler.
 

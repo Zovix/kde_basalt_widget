@@ -283,3 +283,70 @@ Stop → endpoint quiet. Note: the first deployment dropped `--user` from the
 `systemd-run` args (along with the deliberate `--no-block` removal), creating
 a root-owned unit in the system manager; this was found in verification and
 fixed in `src/basalttoggle.cpp` before it shipped.
+
+## Milestone 8 — 2026-12-03 review fixes: lifecycle robustness + QML polish ✅ DONE
+
+Executed from `plans/fix-functional-bugs.md`. All fixes are covered by
+`./tests/toggle_test.sh` (new, 27 checks) plus the two existing suites.
+
+- **F1 Start was permanently wedged after an abnormal server exit.** A transient
+  unit left in `failed` state (crash, OOM, or a script exiting non-zero — e.g.
+  the port already taken) made `systemd-run --user --unit=basalt-server.service`
+  refuse with "Unit … was already loaded or has a fragment file" until someone
+  ran `systemctl --user reset-failed` by hand (`--replace` is a systemctl option,
+  not a systemd-run one). Verified against a throwaway probe unit, never
+  `basalt-server.service`. Fix: `unitActive()` → `unitState()` (keeps the
+  `failed` information `is-active` already returned) and a `reset-failed`
+  pre-step before every `systemd-run`; a `failed` unit is now reported as
+  "exited unexpectedly (…)" instead of plain "stopped".
+- **F2 Inverted validation** (`!isExecutable() && !exists()` only ever caught a
+  missing file) replaced by ordered guards with distinct messages: not
+  configured / must be absolute / not found / not a file / not executable /
+  install path is not a directory.
+- **F3 Stale status.** `action` is now rewritten whenever the observed unit
+  state changes, so an old `error: …` can no longer be displayed while the
+  server is running; the tooltip says "Stopped" instead of the raw "idle".
+- **F4** the popup run-script drop-down is hidden when there is nothing to pick
+  (its label already was; the combo box was not).
+- **F5** `fileUrlToPath()` percent-decodes the picked folder (a directory named
+  `build#1` used to be stored as `build%231`, i.e. a path that does not exist).
+- **F6** the config page's `Item { id: proxy }` value-holder is now a page-root
+  property: the Item was laid out as an extra empty form row (+8 px).
+- **F7 install path must be absolute.** `docs/configuration.md` recommended
+  `~/Builds/basalt`, which nothing expands. The config dialog now flags
+  `~`/relative paths inline, the popup says so, and C++ refuses them.
+- **F8/F9 not ours.** The `ComboBox` implicitWidth binding loop is inside
+  Plasma's own themed control and the "not placed in the graphics scene" warning
+  is Plasma's config-dialog lifecycle; both are documented with evidence in
+  `docs/testing.md` so nobody chases them again.
+- **New, found while testing:** `FolderListModel` silently falls back to the
+  process' current directory when its `folder` is empty/unresolvable (it reports
+  `Ready` and lists the CWD, and `FolderListModel.Error` is not exposed to QML),
+  so both script listings are gated on an absolute install path and their combo
+  boxes keep a null model otherwise. Recorded in `AGENTS.md`.
+- **Test seam:** `BASALT_WIDGET_UNIT` overrides the unit name so the lifecycle
+  can be driven against fake `systemctl`/`systemd-run` binaries; the test asserts
+  the real unit name never appears in the call log. `moc` lives at
+  `/usr/lib/qt6/moc` on this machine.
+
+Known gaps: `CHANGELOG.md` / `metadata.json` / `CMakeLists.txt` still need the
+version bump for these fixes, and the `ComboBox` loop could be reported upstream
+(minimal repro is in `docs/testing.md`).
+
+### Follow-up (2026-12-03, after the live config-dialog check)
+
+The user's screenshot of *Basalt LLM Widget Settings* showed the form flush
+against the title bar (and the bottom hint flush at the other end). Root cause:
+a `Kirigami.FormLayout` root cannot provide padding — it has no `padding` or
+`*Margin` property at all, and `Layout.topMargin` on it is inert because
+`Kirigami.ScrollablePage` puts children in a plain `Item`. Removing the old
+`Item` proxy in F6 had also removed the accidental 8 px it contributed.
+
+Fix: root the page in `KCM.SimpleKCM` (`org.kde.kcmutils`; the root KDE documents
+for a settings page, and what the locally installed weather/simplekickoff
+plasmoids use) and put the insets on an `Item` wrapper with `anchors.fill` +
+`anchors.topMargin = gridUnit`, sides/bottom `largeSpacing`. Measured headless:
+first content row moved from y=0 to y=24. `SimpleKCM`'s own `topPadding` is
+bound internally and cannot be overridden from the instance; its 6 px Breeze
+margin is included in those 24. Side effect: `configGeneral.qml` now lints
+completely clean (calls into the page root are qualified).

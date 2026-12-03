@@ -12,10 +12,26 @@
 
 QString BasaltToggle::unitName()
 {
-    return QStringLiteral("basalt-server.service");
+    // BASALT_WIDGET_UNIT is a test seam: tests/toggle_test.sh points it at a
+    // throwaway unit name and puts fake systemctl/systemd-run binaries first on
+    // PATH, so the lifecycle can be exercised without ever naming the real
+    // basalt-server.service (an unguarded run of this class talks to the live
+    // user manager).
+    static const QString name = [] {
+        QString n = qEnvironmentVariable("BASALT_WIDGET_UNIT").trimmed();
+        n.remove(QLatin1Char(' '));
+        if (n.isEmpty()) {
+            return QStringLiteral("basalt-server.service");
+        }
+        if (!n.contains(QLatin1Char('.'))) {
+            n += QStringLiteral(".service");
+        }
+        return n;
+    }();
+    return name;
 }
 
-bool BasaltToggle::unitActive() const
+QString BasaltToggle::unitState() const
 {
     QProcess p;
     p.setProgram(QStringLiteral("systemctl"));
@@ -24,10 +40,13 @@ bool BasaltToggle::unitActive() const
     if (!p.waitForFinished(3000)) {
         p.kill();
         p.waitForFinished(1000);
-        return false;
+        return {};
     }
-    return QString::fromLocal8Bit(p.readAllStandardOutput()).trimmed()
-        == QStringLiteral("active");
+    // `is-active` prints the state on stdout (active / inactive / activating /
+    // deactivating / failed) and exits non-zero for anything but "active": the
+    // exit code carries no information, the stdout does — including "failed",
+    // which is how a crashed / non-zero-exiting server is detected.
+    return QString::fromLocal8Bit(p.readAllStandardOutput()).trimmed();
 }
 
 void BasaltToggle::execAsync(const QString &executable, const QStringList &args,
@@ -62,11 +81,12 @@ BasaltToggle::BasaltToggle(QObject *parent) : QObject(parent)
     // unit is the source of truth for unit-managed servers; the pidfile is
     // kept only as a legacy fallback for servers started by an older version
     // of the widget (before systemd-run was introduced).
-    if (unitActive()) {
+    m_lastUnitState = unitState();
+    if (m_lastUnitState == QLatin1String("active")) {
         m_managedByUnit = true;
         setRunning(true);
         setManaged(true);
-        setAction(QStringLiteral("already running (basalt-server.service)"));
+        setAction(QStringLiteral("already running (%1)").arg(unitName()));
     } else {
         int pid = -1;
         if (readPid(pid) && pidAlive(pid)) {
@@ -146,12 +166,15 @@ void BasaltToggle::start(const QString &scriptPath)
         return;
     }
 
-    if (unitActive()) {
+    const QString state = unitState();
+    m_lastUnitState = state;
+
+    if (state == QLatin1String("active")) {
         m_managedByUnit = true;
         removePidFile();
         setRunning(true);
         setManaged(true);
-        setAction(QStringLiteral("already running (basalt-server.service)"));
+        setAction(QStringLiteral("already running (%1)").arg(unitName()));
         return;
     }
 
@@ -167,19 +190,43 @@ void BasaltToggle::start(const QString &scriptPath)
         return;
     }
 
+    // Say what is actually wrong: the previous `!isExecutable() && !exists()`
+    // test only ever fired for a missing file, so a present-but-not-executable
+    // script (or a directory) reached systemd-run and failed with a raw bus
+    // message. Each guard below returns before any process is spawned.
     if (scriptPath.trimmed().isEmpty()) {
         setAction(QStringLiteral("error: no run script configured"));
         return;
     }
+    // A relative path would be resolved against plasmashell's own working
+    // directory, and --working-directory would point somewhere meaningless.
+    if (!scriptPath.startsWith(QLatin1Char('/'))) {
+        setAction(QStringLiteral("error: run script path must be absolute: %1").arg(scriptPath));
+        return;
+    }
     const QFileInfo scriptInfo(scriptPath);
-    if (!scriptInfo.isExecutable() && !QFileInfo::exists(scriptPath)) {
+    if (!scriptInfo.exists()) {
         setAction(QStringLiteral("error: run script not found: %1").arg(scriptPath));
         return;
     }
+    if (!scriptInfo.isFile()) {
+        setAction(QStringLiteral("error: run script is not a file: %1").arg(scriptPath));
+        return;
+    }
+    if (!scriptInfo.isExecutable()) {
+        setAction(QStringLiteral("error: run script is not executable: %1").arg(scriptPath));
+        return;
+    }
+    const QFileInfo installDir(scriptInfo.absolutePath());
+    if (!installDir.isDir()) {
+        setAction(QStringLiteral("error: install path is not a directory: %1")
+                      .arg(installDir.absoluteFilePath()));
+        return;
+    }
 
-    const QString scriptDir = scriptInfo.absolutePath();
+    const QString scriptDir = installDir.absoluteFilePath();
     m_startInFlight = true;
-    setAction(QStringLiteral("starting (basalt-server.service)..."));
+    setAction(QStringLiteral("starting (%1)...").arg(unitName()));
 
     const QStringList args = {
         // The user manager, NOT the system one: a missing --user silently
@@ -197,22 +244,37 @@ void BasaltToggle::start(const QString &scriptPath)
         QStringLiteral("--working-directory=") + scriptDir,
         scriptPath,
     };
-    execAsync(QStringLiteral("systemd-run"), args, [this](bool ok, const QString &err) {
-        m_startInFlight = false;
-        if (ok) {
-            m_managedByUnit = true;
-            m_pid = -1;
-            removePidFile();
-            setRunning(true);
-            setManaged(true);
-            setAction(QStringLiteral("started (basalt-server.service)"));
-        } else {
-            setRunning(false);
-            setManaged(false);
-            setAction(QStringLiteral("error: failed to start server")
-                + (err.isEmpty() ? QString() : QStringLiteral(": ") + err));
-        }
-    });
+    // A transient unit left in `failed` state (crash, OOM kill, or a run script
+    // that exited non-zero — e.g. the port was already taken) makes systemd-run
+    // refuse the same unit name forever with "Unit ... was already loaded or has
+    // a fragment file", which wedges Start. reset-failed unloads the stale unit;
+    // for an inactive or absent unit it is a no-op, so its outcome is
+    // deliberately ignored and systemd-run runs either way. (--replace is not a
+    // systemd-run option; it belongs to systemctl.)
+    execAsync(QStringLiteral("systemctl"),
+              {QStringLiteral("--user"), QStringLiteral("reset-failed"), unitName()},
+              [this, args](bool, const QString &) {
+                  execAsync(QStringLiteral("systemd-run"), args,
+                            [this](bool ok, const QString &err) {
+                                m_startInFlight = false;
+                                if (ok) {
+                                    m_managedByUnit = true;
+                                    m_pid = -1;
+                                    m_lastUnitState = QStringLiteral("active");
+                                    removePidFile();
+                                    setRunning(true);
+                                    setManaged(true);
+                                    setAction(QStringLiteral("started (%1)").arg(unitName()));
+                                } else {
+                                    m_lastUnitState = unitState();
+                                    setRunning(false);
+                                    setManaged(false);
+                                    setAction(QStringLiteral("error: failed to start server")
+                                        + (err.isEmpty() ? QString()
+                                                         : QStringLiteral(": ") + err));
+                                }
+                            });
+              });
 }
 
 void BasaltToggle::stop()
@@ -221,34 +283,45 @@ void BasaltToggle::stop()
         return;
     }
 
-    if (unitActive()) {
+    const QString state = unitState();
+    m_lastUnitState = state;
+
+    if (state == QLatin1String("active")) {
         // Unit-managed: systemd handles SIGTERM -> TimeoutStopSec -> SIGKILL.
         m_stopInFlight = true;
-        setAction(QStringLiteral("stopping (basalt-server.service)..."));
+        setAction(QStringLiteral("stopping (%1)...").arg(unitName()));
         execAsync(QStringLiteral("systemctl"),
                   {QStringLiteral("--user"), QStringLiteral("stop"), unitName()},
                   [this](bool ok, const QString &) {
                       m_stopInFlight = false;
                       m_managedByUnit = false;
                       m_pid = -1;
+                      // We asked for this: inactive is the expected outcome (on
+                      // failure keep the pre-stop state recorded above).
+                      if (ok) {
+                          m_lastUnitState = QStringLiteral("inactive");
+                      }
                       removePidFile();
                       setRunning(false);
                       setManaged(false);
                       setAction(ok
-                          ? QStringLiteral("stopped (basalt-server.service)")
-                          : QStringLiteral("stop failed (basalt-server.service)"));
+                          ? QStringLiteral("stopped (%1)").arg(unitName())
+                          : QStringLiteral("stop failed (%1)").arg(unitName()));
                   });
         return;
     }
 
     if (m_managedByUnit) {
-        // Unit died externally (crash/failed/stopped by someone else).
+        // Unit died externally (crash/failed/stopped by someone else): nothing to
+        // stop, but report which kind of exit it was.
         m_managedByUnit = false;
         m_pid = -1;
         removePidFile();
         setRunning(false);
         setManaged(false);
-        setAction(QStringLiteral("stopped (basalt-server.service)"));
+        setAction(state == QLatin1String("failed")
+            ? QStringLiteral("exited unexpectedly (%1 failed)").arg(unitName())
+            : QStringLiteral("stopped (%1)").arg(unitName()));
         return;
     }
 
@@ -279,7 +352,16 @@ void BasaltToggle::onLivenessCheck()
         return;
     }
 
-    if (unitActive()) {
+    const QString state = unitState();
+    // Any change of the observed unit state rewrites `action` with the canonical
+    // text for the new state. Without this, a stale "error: ..." from a failed
+    // start could be displayed forever — including while the server is actually
+    // running. While the state is unchanged the current message (an error, or
+    // the last transition) is kept.
+    const bool stateChanged = (state != m_lastUnitState);
+    m_lastUnitState = state;
+
+    if (state == QLatin1String("active")) {
         m_managedByUnit = true;
         m_pid = -1;
         removePidFile();
@@ -287,20 +369,25 @@ void BasaltToggle::onLivenessCheck()
             setRunning(true);
             setManaged(true);
         }
-        if (m_action.isEmpty() || m_action == QLatin1String("idle")) {
-            setAction(QStringLiteral("running (basalt-server.service)"));
+        if (stateChanged || m_action.isEmpty() || m_action == QLatin1String("idle")) {
+            setAction(QStringLiteral("running (%1)").arg(unitName()));
         }
         return;
     }
 
     if (m_managedByUnit) {
-        // Unit went inactive on its own (crash, external stop, restart).
+        // The unit went away on its own: external stop/restart leaves it
+        // inactive, a crash or a non-zero exit leaves it `failed` — worth saying,
+        // because a failed unit also means Start had to reset-failed it first.
+        const bool crashed = (state == QLatin1String("failed"));
         m_managedByUnit = false;
         m_pid = -1;
         removePidFile();
         setRunning(false);
         setManaged(false);
-        setAction(QStringLiteral("stopped (basalt-server.service)"));
+        setAction(crashed
+            ? QStringLiteral("exited unexpectedly (%1 failed)").arg(unitName())
+            : QStringLiteral("stopped (%1)").arg(unitName()));
         return;
     }
 

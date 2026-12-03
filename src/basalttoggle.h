@@ -41,7 +41,11 @@ private:
 
     void execAsync(const QString &executable, const QStringList &args,
                    std::function<void(bool ok, const QString &err)> onDone);
-    bool unitActive() const;
+    // Raw `systemctl --user is-active` output for our unit: "active", "inactive",
+    // "activating", "deactivating" or "failed" (empty when the query failed).
+    // "failed" is the state a crashed / non-zero-exiting server leaves behind,
+    // and it is what makes a plain is-active()=="active" check lossy.
+    QString unitState() const;
     static QString unitName();
 
     static QString pidFilePath();
@@ -56,6 +60,8 @@ private:
     QString m_action;
     int m_pid = -1;
     qint64 m_stopDeadlineMs = 0;
+
+    QString m_lastUnitState;
 
     bool m_managedByUnit = false;
     bool m_startInFlight = false;
