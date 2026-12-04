@@ -1,5 +1,21 @@
 cmake_minimum_required(VERSION 3.20)
-project(plasma-basalt-widget VERSION 0.3.0 LANGUAGES CXX)
+
+# Single source of truth for the version: package/metadata.json. That manifest is
+# what Plasma (and the store) read, so the build follows it instead of carrying a
+# second copy that can drift. string(JSON) is available since CMake 3.19.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/package/metadata.json" _plasmoid_metadata)
+string(JSON _plasmoid_version ERROR_VARIABLE _plasmoid_version_error GET
+       "${_plasmoid_metadata}" KPlugin Version)
+if(_plasmoid_version_error)
+    message(FATAL_ERROR "package/metadata.json: ${_plasmoid_version_error}")
+endif()
+if(NOT _plasmoid_version MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    message(FATAL_ERROR
+            "package/metadata.json: KPlugin.Version is missing or malformed "
+            "(got '${_plasmoid_version}', expected e.g. 1.2.3)")
+endif()
+
+project(plasma-basalt-widget VERSION ${_plasmoid_version} LANGUAGES CXX)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Qml)
 

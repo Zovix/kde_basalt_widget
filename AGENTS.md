@@ -155,3 +155,6 @@ Two further QML warnings that show up in the journal are Plasma's own, not ours
 - `plans/milestones.md` — milestone history + priority-ordered known gaps/pending work.
 - `plans/` — design notes (e.g. `systemd-run-launch.md`).
 - `.gitignore` — build artifacts.
+- **Version:** only `package/metadata.json` → `KPlugin.Version`. `CMakeLists.txt`
+  parses it (`string(JSON)`) for `project(... VERSION ...)`; do not re-add a
+  second version literal there.

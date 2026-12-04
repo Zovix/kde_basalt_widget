@@ -7,6 +7,12 @@ Requirements:
 - Build: Qt6 ≥ 6.5 dev files (`Qt6::Core`, `Qt6::Qml`) + CMake ≥ 3.20. No ECM, no KF6 dev headers.
 - Tests: `python3` (fake metrics server) and a C++ compiler.
 
+The version exists in **one** place: `package/metadata.json` →
+`KPlugin.Version`. `CMakeLists.txt` reads it with `string(JSON)` and feeds it to
+`project(... VERSION ...)`, so cutting a release means editing a single field
+(plus the `CHANGELOG.md` entry, the annotated tag, and the GitHub release). A
+missing or non-`x.y.z` value fails configure with a fatal error naming the file.
+
 ```sh
 ./install.sh
 ```

@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## v0.3.1 — 2026-12-03
+
+### Changed
+
+- **Build:** `CMakeLists.txt` no longer declares its own version — it reads
+  `package/metadata.json` → `KPlugin.Version` for `project(... VERSION ...)`, so
+  the manifest is the single source of truth. A missing or non-`x.y.z` value now
+  fails configure with a fatal error.
+
 ## v0.3.0 — 2026-12-03
 
 ### Fixed
