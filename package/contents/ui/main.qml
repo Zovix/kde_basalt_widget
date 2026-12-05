@@ -55,14 +55,30 @@ PlasmoidItem {
     readonly property bool canStart: !metrics.serverReachable && !basaltToggle.running && effectiveRunScript.length > 0
     readonly property color dotColor: metrics.serverReachable ? "#3ddc84"
         : (starting ? "#f5c518" : "#7f8388")
+    // Basalt's "ember" accent (serve/web/app.css --ember); divider lines in
+    // the popup and the hover tooltip match the engine's own styling.
+    readonly property color emberOrange: "#F2662B"
 
-    toolTipMainText: metrics.serverReachable ? (metrics.modelName || "Basalt")
-        : (starting ? "Basalt — starting" : "Basalt — stopped")
-    // The backend starts out with action "idle"; the user-facing word for that
-    // is "Stopped" (an error string is passed through verbatim).
-    toolTipSubText: metrics.serverReachable
-        ? (metrics.statusText + "\nPrefill " + metrics.prefillText + "   Decode " + metrics.decodeText)
-        : (basaltToggle.action === "idle" ? "Stopped" : basaltToggle.action)
+    // Hover shows the rich TooltipContent card via Plasmoid.toolTipItem —
+    // the official Plasma 6 hook for custom panel tooltips; setting it also
+    // replaces Plasma's built-in metadata (Description) tooltip. (A
+    // PlasmaCore.ToolTipArea inside the compact representation did not fire:
+    // the C++ area never opened its popup, and `toolTipMainText: ""` did not
+    // suppress the metadata tooltip either.)
+    toolTipItem: TooltipContent {
+        serverReachable: metrics.serverReachable
+        starting: root.starting
+        dotColor: root.dotColor
+        modelName: metrics.serverReachable ? (metrics.modelName || "Basalt") : "Basalt"
+        statusText: metrics.statusText
+        prefillText: metrics.prefillText
+        decodeText: metrics.decodeText
+        queuedRequests: metrics.queuedRequests
+        engineInfo: metrics.engineInfo
+        contextText: metrics.contextText
+        downText: "Basalt — " + (root.starting ? "starting" : "stopped")
+        downError: basaltToggle.action === "idle" ? "" : basaltToggle.action
+    }
 
     // ------------------------------------------------------------------
     // Panel (compact) representation  (see CompactRepresentation.qml for the
@@ -134,24 +150,40 @@ PlasmoidItem {
 
         Kirigami.Separator {
             Layout.fillWidth: true
+            color: root.emberOrange
         }
 
         // ---- metrics: label on the left, value on the right (no Repeater) ----
+        // Same treatment as the hover tooltip (TooltipContent.qml): Breeze
+        // symbolic glyphs before Prefill/Decode, labels at the metric's font
+        // size but dimmed — no size hierarchy within a row.
         Item {
             Layout.fillWidth: true
 
             readonly property int metricsHeight: 26 * 2 + (metrics.queuedRequests > 0 ? 26 : 0)
+            readonly property color rowDimColor: Qt.alpha(Kirigami.Theme.textColor, 0.65)
 
             Layout.preferredHeight: metricsHeight
 
+            Kirigami.Icon {
+                id: rowPrefillIcon
+                anchors.left: parent.left
+                anchors.verticalCenter: rowPrefillLabel.verticalCenter
+                width: 14
+                height: 14
+                source: "document-import-symbolic"
+                rotation: 180
+                color: parent.rowDimColor
+            }
             Text {
                 id: rowPrefillLabel
-                anchors.left: parent.left
+                anchors.left: rowPrefillIcon.right
+                anchors.leftMargin: Kirigami.Units.smallSpacing
                 width: 64
                 anchors.top: parent.top
                 text: "Prefill"
-                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
+                color: parent.rowDimColor
                 elide: Text.ElideRight
             }
             Text {
@@ -167,15 +199,26 @@ PlasmoidItem {
                 elide: Text.ElideRight
             }
 
+            Kirigami.Icon {
+                id: rowDecodeIcon
+                anchors.left: parent.left
+                anchors.verticalCenter: rowDecodeLabel.verticalCenter
+                width: 14
+                height: 14
+                source: "document-export-symbolic"
+                rotation: 180
+                color: parent.rowDimColor
+            }
             Text {
                 id: rowDecodeLabel
-                anchors.left: parent.left
+                anchors.left: rowDecodeIcon.right
+                anchors.leftMargin: Kirigami.Units.smallSpacing
                 width: 64
                 anchors.top: rowPrefillLabel.bottom
                 anchors.topMargin: 0
                 text: "Decode"
-                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
+                color: parent.rowDimColor
                 elide: Text.ElideRight
             }
             Text {
@@ -198,8 +241,8 @@ PlasmoidItem {
                 anchors.top: rowDecodeLabel.bottom
                 visible: metrics.queuedRequests > 0
                 text: "Queued"
-                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
+                color: parent.rowDimColor
                 elide: Text.ElideRight
             }
             Text {
@@ -219,6 +262,7 @@ PlasmoidItem {
 
         Kirigami.Separator {
             Layout.fillWidth: true
+            color: root.emberOrange
         }
 
         // ---- run script selector (session-only, disabled while running) ----

@@ -14,6 +14,10 @@ QtObject {
     // ---- outputs ----
     property bool serverReachable: false
     property string modelName: ""
+    // Footer fields for the hover tooltip: "Basalt <version>" and the
+    // configured context size as a display string ("" when unknown).
+    property string engineInfo: ""
+    property string contextText: ""
     property string statusText: "Checking…"
     property string prefillText: "—"
     property string decodeText: "—"
@@ -33,6 +37,8 @@ QtObject {
     function markUnreachable(message) {
         poller.serverReachable = false
         poller.modelName = ""
+        poller.engineInfo = ""
+        poller.contextText = ""
         poller.queuedRequests = 0
         poller.statusText = "Stopped"
         poller.lastError = message
@@ -42,6 +48,13 @@ QtObject {
         poller.serverReachable = true
         poller.lastError = ""
         poller.modelName = (data.engine && data.engine.model) || "Basalt"
+
+        // Footer: "Basalt <version>" (engine.engine and engine.version both
+        // carry it on current servers) + context size as a display string.
+        var version = data.engine && (data.engine.engine || data.engine.version)
+        poller.engineInfo = version ? ("Basalt " + version) : ""
+        var ctx = data.engine && (data.engine.max_context || data.engine.context)
+        poller.contextText = (typeof ctx === "number" && ctx > 0) ? String(ctx) : ""
 
         var live = data.live || {}
         var requests = data.requests || []

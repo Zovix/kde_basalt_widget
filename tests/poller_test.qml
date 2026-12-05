@@ -68,6 +68,31 @@ QtObject {
         check("queuedRequests", unit.queuedRequests === 2, unit.queuedRequests)
         check("serverReachable", unit.serverReachable === true, unit.serverReachable)
 
+        // ---- applyMetrics(): tooltip footer fields ----
+        unit.applyMetrics({
+            engine: { model: "TestModel", engine: "0.6.2", max_context: 262144 },
+            live: { state: "idle", tok_s: null, prefill_tok_s_mean: null, queued: 0 },
+            requests: []
+        })
+        check("engineInfo from engine.engine", unit.engineInfo === "Basalt 0.6.2", unit.engineInfo)
+        check("contextText from engine.max_context", unit.contextText === "262144", unit.contextText)
+
+        // version/context fallbacks: engine.version when engine.engine absent,
+        // engine.context when max_context absent.
+        unit.applyMetrics({
+            engine: { model: "TestModel", version: "0.5.0", context: 32768 },
+            live: { state: "idle", tok_s: null, prefill_tok_s_mean: null, queued: 0 },
+            requests: []
+        })
+        check("engineInfo falls back to engine.version", unit.engineInfo === "Basalt 0.5.0", unit.engineInfo)
+        check("contextText falls back to engine.context", unit.contextText === "32768", unit.contextText)
+
+        // markUnreachable() must clear the footer fields along with the rest.
+        unit.markUnreachable("test")
+        check("markUnreachable clears engineInfo/contextText",
+              unit.engineInfo === "" && unit.contextText === "",
+              unit.engineInfo + "/" + unit.contextText)
+
         // ---- applyMetrics(): idle engine -> newest request's rates ----
         unit.applyMetrics({
             engine: { model: "TestModel" },
@@ -79,8 +104,16 @@ QtObject {
         check("prefill derived from (prompt-reused)/prompt_ms", unit.prefillText === "2.0k t/s", unit.prefillText)
 
         // ---- missing fields must not throw ----
+        unit.applyMetrics({
+            engine: { model: "TestModel", engine: "0.6.2", max_context: 262144 },
+            live: { state: "idle", tok_s: null, prefill_tok_s_mean: null, queued: 0 },
+            requests: []
+        })
         unit.applyMetrics({})
         check("empty metrics object is tolerated", unit.modelName === "Basalt", unit.modelName)
+        check("empty metrics clears engineInfo/contextText",
+              unit.engineInfo === "" && unit.contextText === "",
+              unit.engineInfo + "/" + unit.contextText)
     }
 
     property Timer finale: Timer {
@@ -90,6 +123,11 @@ QtObject {
             check("poll reached the fake /metrics server", net.serverReachable === true, net.serverReachable)
             check("polled model name", net.modelName === "FixtureModel-9", net.modelName)
             check("polled status text", net.statusText === "Idle", net.statusText)
+            // The fixture carries no engine.engine/version or context fields:
+            // the footer fields must stay empty instead of guessing.
+            check("polled footer fields empty when JSON lacks them",
+                  net.engineInfo === "" && net.contextText === "",
+                  net.engineInfo + "/" + net.contextText)
             check("poll reports unreachable on a dead port", dead.serverReachable === false, dead.serverReachable)
             check("dead port statusText is Stopped", dead.statusText === "Stopped", dead.statusText)
             check("dead port records lastError", dead.lastError.length > 0, dead.lastError)

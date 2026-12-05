@@ -4,7 +4,7 @@
 ./tests/toggle_test.sh      # 27 checks: src/basalttoggle.cpp lifecycle (start, crash
                             #           recovery, stop, validation messages) driven
                             #           against fake systemctl/systemd-run binaries
-./tests/poller_test.sh      # 20 checks: MetricsPoller.qml vs a fake /metrics + a dead port
+./tests/poller_test.sh      # 27 checks: MetricsPoller.qml vs a fake /metrics + a dead port
 ./tests/panel_size_test.sh  # 10 checks: CompactRepresentation.qml never paints wider
                             #           than the panel slot it asks for
 ```
@@ -26,6 +26,7 @@ lives at `/usr/lib/qt6/bin/qmllint`:
 /usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml -I ~/.local/lib64/qml \
     package/contents/ui/main.qml \
     package/contents/ui/CompactRepresentation.qml \
+    package/contents/ui/TooltipContent.qml \
     package/contents/ui/MetricsPoller.qml \
     package/contents/ui/configGeneral.qml \
     package/contents/config/config.qml
@@ -37,7 +38,7 @@ Expected output is only these two categories:
   (`installPath` / `runScriptName` / `port`); the keys exist at runtime,
   qmllint just cannot see into `KConfigPropertyMap`.
 - `unqualified` — IDs used from outer scopes inside nested components
-  (`main.qml` ~52). `pragma ComponentBehavior: Bound` would silence them;
+  (`main.qml` ~60). `pragma ComponentBehavior: Bound` would silence them;
   deliberately not applied.
 
 `CompactRepresentation.qml`, `MetricsPoller.qml`, `configGeneral.qml` and
