@@ -100,12 +100,30 @@ PlasmoidItem {
     // attached-property reads during setExpanded) has crashed plasmashell
     // before (QGridLayoutEngine -> qmlAttachedPropertiesObject). Flat
     // single-level layout + anchor-positioned rows avoids that class of bug
-    // without changing the visual design.
+    // without changing the visual design. The outer Item adds a padded frame
+    // around the single ColumnLayout (a ColumnLayout has no padding of its
+    // own, and Layout.margins on the root would be ignored here).
+    // The root of the full representation MUST stay a ColumnLayout (or any
+    // item whose DIRECT children carry Layout.* attached properties):
+    // PlasmaQuick::AppletQuickItem::connectLayoutAttached walks the direct
+    // children of the representation for Layout.minimum/preferred/maximum/
+    // fill* properties and propagates them to the plasmoid — that is what
+    // sizes the popup. An Item wrapper whose only child is the layout itself
+    // matches nothing, no size hints propagate, and the popup sticks at a
+    // stale/fallback height (diagnosed 2026-12-05 with runtime logging).
     fullRepresentation: ColumnLayout {
-        id: fullView
+        id: popupCol
 
-        implicitWidth: 260
+        readonly property color dimColor: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+
+        implicitWidth: 300
         spacing: Kirigami.Units.smallSpacing / 2
+
+        // Top breathing room (a ColumnLayout has no padding of its own).
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 6
+        }
 
         // ---- header: dot + model + status (one flat row, anchored) ----
         Item {
@@ -143,7 +161,7 @@ PlasmoidItem {
                 text: metrics.serverReachable ? metrics.statusText
                     : (root.starting ? "Starting the server…" : "Stopped")
                 font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+                color: popupCol.dimColor
                 elide: Text.ElideRight
             }
         }
@@ -153,110 +171,158 @@ PlasmoidItem {
             color: root.emberOrange
         }
 
-        // ---- metrics: label on the left, value on the right (no Repeater) ----
-        // Same treatment as the hover tooltip (TooltipContent.qml): Breeze
-        // symbolic glyphs before Prefill/Decode, labels at the metric's font
-        // size but dimmed — no size hierarchy within a row.
+        // ---- metric chips ----
+        // Visual language borrowed from the Advanced Weather Widget's
+        // popup: each metric is a full-width chip (rounded rect, textColor
+        // @ 6 %, 36 px tall) holding one "icon · dim label · value" line.
+        //
+        // Chips are anchored with a visible-aware y chain, NOT a Column /
+        // ColumnLayout: a positioner whose children bind their width back
+        // to the positioner (or an ancestor) collapses its implicitHeight
+        // to 0 on Qt 6.12 (reproduced headlessly), and nested layouts are
+        // banned here anyway (see the crash note above). chipCount below
+        // must mirror the visible: conditions of the chips.
         Item {
+            id: chipBlock
             Layout.fillWidth: true
 
-            readonly property int metricsHeight: 26 * 2 + (metrics.queuedRequests > 0 ? 26 : 0)
-            readonly property color rowDimColor: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+            // Request chips: live stats while a request is in flight,
+            // otherwise the newest completed request's. Hidden entirely
+            // when neither is available (e.g. before the first request
+            // ever ran).
+            readonly property bool hasLast: metrics.lastTtftText.length > 0
+                || metrics.lastHitRateText.length > 0
+                || metrics.lastOutputText.length > 0
+            readonly property bool showReq: metrics.liveGenerating || hasLast
 
-            Layout.preferredHeight: metricsHeight
+            // 36 px chip + 4 px gap per row; keep in sync with the chips'
+            // visible: conditions below.
+            readonly property int chipCount: 2
+                + (metrics.queuedRequests > 0 ? 1 : 0)
+                + (metrics.totalSlots > 1 ? 1 : 0)
+                + (showReq ? 3 : 0)
+            implicitHeight: chipCount > 0 ? chipCount * 40 - 4 : 0
 
-            Kirigami.Icon {
-                id: rowPrefillIcon
+            // Chip recipe: [10px pad] icon  label  value [10px pad].
+            // Label is dimmed, value is bold and brighter — same emphasis
+            // split as the weather chips, same default font size.
+            component MetricChip: Rectangle {
+                id: chip
+                required property string caption
+                required property string value
+                property string iconSource: ""
+
                 anchors.left: parent.left
-                anchors.verticalCenter: rowPrefillLabel.verticalCenter
-                width: 14
-                height: 14
-                source: "document-import-symbolic"
-                rotation: 180
-                color: parent.rowDimColor
-            }
-            Text {
-                id: rowPrefillLabel
-                anchors.left: rowPrefillIcon.right
-                anchors.leftMargin: Kirigami.Units.smallSpacing
-                width: 64
-                anchors.top: parent.top
-                text: "Prefill"
-                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
-                color: parent.rowDimColor
-                elide: Text.ElideRight
-            }
-            Text {
-                id: rowPrefillValue
-                anchors.left: rowPrefillLabel.right
-                anchors.leftMargin: Kirigami.Units.smallSpacing
                 anchors.right: parent.right
-                anchors.verticalCenter: rowPrefillLabel.verticalCenter
-                horizontalAlignment: Text.AlignRight
-                text: metrics.prefillText
-                font.family: "monospace"
-                color: Kirigami.Theme.textColor
-                elide: Text.ElideRight
+                height: 36
+                radius: 6
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.06)
+
+                // icon + dim label on the left, value on the right.
+                Kirigami.Icon {
+                    id: chipIcon
+                    visible: chip.iconSource.length > 0
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 16
+                    height: 16
+                    source: chip.iconSource
+                    color: popupCol.dimColor
+                }
+                Text {
+                    id: chipCaption
+                    anchors.left: chipIcon.right
+                    anchors.leftMargin: 5
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: chip.caption
+                    font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
+                    color: popupCol.dimColor
+                }
+                Text {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    anchors.left: chipCaption.right
+                    anchors.leftMargin: 5
+                    anchors.verticalCenter: parent.verticalCenter
+                    horizontalAlignment: Text.AlignRight
+                    text: chip.value
+                    font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
+                    font.bold: true
+                    color: Kirigami.Theme.textColor
+                    elide: Text.ElideRight
+                }
             }
 
-            Kirigami.Icon {
-                id: rowDecodeIcon
-                anchors.left: parent.left
-                anchors.verticalCenter: rowDecodeLabel.verticalCenter
-                width: 14
-                height: 14
-                source: "document-export-symbolic"
-                rotation: 180
-                color: parent.rowDimColor
+            MetricChip {
+                id: chipPrefill
+                y: 0
+                caption: "Prefill"
+                value: metrics.prefillText
+                iconSource: "document-import-symbolic"
             }
-            Text {
-                id: rowDecodeLabel
-                anchors.left: rowDecodeIcon.right
-                anchors.leftMargin: Kirigami.Units.smallSpacing
-                width: 64
-                anchors.top: rowPrefillLabel.bottom
-                anchors.topMargin: 0
-                text: "Decode"
-                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
-                color: parent.rowDimColor
-                elide: Text.ElideRight
+            MetricChip {
+                id: chipDecode
+                y: chipPrefill.y + (chipPrefill.visible ? 40 : 0)
+                caption: "Decode"
+                value: metrics.decodeText
+                iconSource: "document-export-symbolic"
             }
-            Text {
-                id: rowDecodeValue
-                anchors.left: rowDecodeLabel.right
-                anchors.leftMargin: Kirigami.Units.smallSpacing
-                anchors.right: parent.right
-                anchors.verticalCenter: rowDecodeLabel.verticalCenter
-                horizontalAlignment: Text.AlignRight
-                text: metrics.decodeText
-                font.family: "monospace"
-                color: Kirigami.Theme.textColor
-                elide: Text.ElideRight
-            }
-
-            Text {
-                id: rowQueuedLabel
-                anchors.left: parent.left
-                width: 64
-                anchors.top: rowDecodeLabel.bottom
+            MetricChip {
+                id: chipQueued
                 visible: metrics.queuedRequests > 0
-                text: "Queued"
-                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
-                color: parent.rowDimColor
-                elide: Text.ElideRight
+                y: chipDecode.y + (chipDecode.visible ? 40 : 0)
+                caption: "Queued"
+                value: String(metrics.queuedRequests)
             }
-            Text {
-                id: rowQueuedValue
-                anchors.left: rowQueuedLabel.right
-                anchors.leftMargin: Kirigami.Units.smallSpacing
-                anchors.right: parent.right
-                anchors.verticalCenter: rowQueuedLabel.verticalCenter
-                horizontalAlignment: Text.AlignRight
-                visible: metrics.queuedRequests > 0
-                text: String(metrics.queuedRequests)
-                font.family: "monospace"
-                color: Kirigami.Theme.textColor
-                elide: Text.ElideRight
+            MetricChip {
+                id: chipSlots
+                visible: metrics.totalSlots > 1
+                y: chipQueued.y + (chipQueued.visible ? 40 : 0)
+                caption: "Slots"
+                value: metrics.activeSlots + "/" + metrics.totalSlots
+            }
+            MetricChip {
+                id: chipTtft
+                visible: chipBlock.hasLast && !metrics.liveGenerating
+                y: chipSlots.y + (chipSlots.visible ? 40 : 0)
+                caption: "TTFT"
+                value: metrics.lastTtftText
+            }
+            MetricChip {
+                id: chipCacheHit
+                visible: chipBlock.hasLast && !metrics.liveGenerating
+                y: chipTtft.y + (chipTtft.visible ? 40 : 0)
+                caption: "Cache hit"
+                value: metrics.lastHitRateText
+            }
+            MetricChip {
+                id: chipOutput
+                visible: chipBlock.hasLast && !metrics.liveGenerating
+                y: chipCacheHit.y + (chipCacheHit.visible ? 40 : 0)
+                caption: "Output"
+                value: metrics.lastOutputText
+            }
+            MetricChip {
+                id: chipPrompt
+                visible: metrics.liveGenerating
+                y: chipOutput.y + (chipOutput.visible ? 40 : 0)
+                caption: "Prompt"
+                value: metrics.livePromptText
+            }
+            MetricChip {
+                id: chipGen
+                visible: metrics.liveGenerating
+                y: chipPrompt.y + (chipPrompt.visible ? 40 : 0)
+                caption: "Gen"
+                value: metrics.liveGeneratedText
+            }
+            MetricChip {
+                id: chipElapsed
+                visible: metrics.liveGenerating
+                y: chipGen.y + (chipGen.visible ? 40 : 0)
+                caption: "Elapsed"
+                value: metrics.liveElapsedText
             }
         }
 
@@ -303,7 +369,7 @@ PlasmoidItem {
             Layout.fillWidth: true
             text: "Run script"
             font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-            color: Qt.alpha(Kirigami.Theme.textColor, 0.65)
+            color: popupCol.dimColor
             visible: root.installPathUsable
                 && (popupScriptsModel.count > 0 || root.popupScriptName.length > 0)
         }
@@ -366,6 +432,35 @@ PlasmoidItem {
             wrapMode: Text.WordWrap
             font.pixelSize: Kirigami.Theme.smallFont.pixelSize
             color: Qt.alpha(Kirigami.Theme.textColor, 0.6)
+        }
+
+        // ---- footer: engine info + quantisation + context, quiet ----
+        Text {
+            Layout.fillWidth: true
+            readonly property string footerText: {
+                var parts = []
+                if (metrics.engineInfo.length > 0) {
+                    parts.push(metrics.engineInfo)
+                }
+                if (metrics.quantText.length > 0) {
+                    parts.push(metrics.quantText)
+                }
+                if (metrics.contextText.length > 0) {
+                    parts.push("ctx " + metrics.contextText)
+                }
+                return parts.join(" · ")
+            }
+            visible: footerText.length > 0
+            text: footerText
+            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+            color: Qt.alpha(Kirigami.Theme.textColor, 0.5)
+            elide: Text.ElideRight
+        }
+
+        // Bottom breathing room.
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 6
         }
     }
 }

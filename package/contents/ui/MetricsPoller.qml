@@ -18,10 +18,26 @@ QtObject {
     // configured context size as a display string ("" when unknown).
     property string engineInfo: ""
     property string contextText: ""
+    // Quantisation tag for the popup footer (e.g. "NVFP4"; "" when unknown).
+    property string quantText: ""
     property string statusText: "Checking…"
     property string prefillText: "—"
     property string decodeText: "—"
     property int queuedRequests: 0
+    // ---- popup-only extras (the tooltip keeps its current content) ----
+    // Live request stats: meaningful only while a request is in flight
+    // (liveGenerating); the strings are "" otherwise.
+    property bool liveGenerating: false
+    property string livePromptText: ""
+    property string liveGeneratedText: ""
+    property string liveElapsedText: ""
+    // Newest completed request (requests[0]); "" when there is none yet.
+    property string lastTtftText: ""
+    property string lastHitRateText: ""
+    property string lastOutputText: ""
+    // Slot occupancy from live.slots; totalSlots stays 0 when unknown.
+    property int activeSlots: 0
+    property int totalSlots: 0
     property string lastError: ""
 
     function formatRate(value) {
@@ -34,12 +50,47 @@ QtObject {
         return Math.round(value) + " t/s"
     }
 
+    // "17945" -> "17.9k"; non-numbers -> "" (caller hides the row).
+    function formatCount(value) {
+        if (typeof value !== "number" || isNaN(value)) {
+            return ""
+        }
+        if (value >= 1000) {
+            return (value / 1000).toFixed(1) + "k"
+        }
+        return String(Math.round(value))
+    }
+
+    // Seconds to a short string: "270ms", "1.4s", "12s".
+    function formatSeconds(value) {
+        if (typeof value !== "number" || isNaN(value) || value < 0) {
+            return ""
+        }
+        if (value < 1) {
+            return Math.round(value * 1000) + "ms"
+        }
+        if (value < 10) {
+            return value.toFixed(1) + "s"
+        }
+        return Math.round(value) + "s"
+    }
+
     function markUnreachable(message) {
         poller.serverReachable = false
         poller.modelName = ""
         poller.engineInfo = ""
         poller.contextText = ""
+        poller.quantText = ""
         poller.queuedRequests = 0
+        poller.liveGenerating = false
+        poller.livePromptText = ""
+        poller.liveGeneratedText = ""
+        poller.liveElapsedText = ""
+        poller.lastTtftText = ""
+        poller.lastHitRateText = ""
+        poller.lastOutputText = ""
+        poller.activeSlots = 0
+        poller.totalSlots = 0
         poller.statusText = "Stopped"
         poller.lastError = message
     }
@@ -55,6 +106,8 @@ QtObject {
         poller.engineInfo = version ? ("Basalt " + version) : ""
         var ctx = data.engine && (data.engine.max_context || data.engine.context)
         poller.contextText = (typeof ctx === "number" && ctx > 0) ? String(ctx) : ""
+        var quant = data.engine && data.engine.quant
+        poller.quantText = (typeof quant === "string" && quant.length > 0) ? quant : ""
 
         var live = data.live || {}
         var requests = data.requests || []
@@ -77,6 +130,30 @@ QtObject {
         poller.prefillText = poller.formatRate(prefill)
         poller.queuedRequests = live.queued || 0
         poller.statusText = (live.state === "idle") ? "Idle" : (live.phase || live.state || "Running")
+
+        // ---- popup extras ----
+        // Live request stats: only while the engine reports a non-idle state.
+        poller.liveGenerating = (typeof live.state === "string" && live.state !== "idle")
+        poller.livePromptText = poller.formatCount(live.prompt_tokens)
+        poller.liveGeneratedText = poller.formatCount(live.generated)
+        poller.liveElapsedText = poller.formatSeconds(live.elapsed_s)
+
+        // Newest completed request, if the history carries one.
+        if (newest) {
+            poller.lastTtftText = poller.formatSeconds(newest.ttft_s)
+            poller.lastHitRateText = (typeof newest.hit_rate === "number")
+                ? Math.round(newest.hit_rate * 100) + "%" : ""
+            poller.lastOutputText = poller.formatCount(newest.output_tokens)
+        } else {
+            poller.lastTtftText = ""
+            poller.lastHitRateText = ""
+            poller.lastOutputText = ""
+        }
+
+        // Slot occupancy.
+        var slots = live.slots || {}
+        poller.activeSlots = (typeof slots.active === "number") ? slots.active : 0
+        poller.totalSlots = (typeof slots.total === "number") ? slots.total : 0
     }
 
     function poll() {

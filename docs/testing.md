@@ -4,7 +4,7 @@
 ./tests/toggle_test.sh      # 27 checks: src/basalttoggle.cpp lifecycle (start, crash
                             #           recovery, stop, validation messages) driven
                             #           against fake systemctl/systemd-run binaries
-./tests/poller_test.sh      # 27 checks: MetricsPoller.qml vs a fake /metrics + a dead port
+./tests/poller_test.sh      # 54 checks: MetricsPoller.qml vs a fake /metrics + a dead port
 ./tests/panel_size_test.sh  # 10 checks: CompactRepresentation.qml never paints wider
                             #           than the panel slot it asks for
 ```

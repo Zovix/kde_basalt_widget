@@ -93,6 +93,60 @@ QtObject {
               unit.engineInfo === "" && unit.contextText === "",
               unit.engineInfo + "/" + unit.contextText)
 
+        // ---- formatCount() / formatSeconds() ----
+        check("formatCount(17945) == '17.9k'", unit.formatCount(17945) === "17.9k", unit.formatCount(17945))
+        check("formatCount(305) == '305'", unit.formatCount(305) === "305", unit.formatCount(305))
+        check("formatCount(null) == ''", unit.formatCount(null) === "", unit.formatCount(null))
+        check("formatSeconds(0.27) == '270ms'", unit.formatSeconds(0.27) === "270ms", unit.formatSeconds(0.27))
+        check("formatSeconds(1.4) == '1.4s'", unit.formatSeconds(1.4) === "1.4s", unit.formatSeconds(1.4))
+        check("formatSeconds(12.3) == '12s'", unit.formatSeconds(12.3) === "12s", unit.formatSeconds(12.3))
+        check("formatSeconds(null) == ''", unit.formatSeconds(null) === "", unit.formatSeconds(null))
+
+        // ---- applyMetrics(): popup extras — quantisation, live stats, slots ----
+        unit.applyMetrics({
+            engine: { model: "TestModel", quant: "NVFP4" },
+            live: { state: "generating", tok_s: 80, prefill_tok_s_mean: null, queued: 0,
+                    prompt_tokens: 17945, generated: 1234, elapsed_s: 4.56,
+                    slots: { total: 2, active: 1 } },
+            requests: [{ ttft_s: 0.27, hit_rate: 0.925, output_tokens: 305 }]
+        })
+        check("quantText from engine.quant", unit.quantText === "NVFP4", unit.quantText)
+        check("liveGenerating from non-idle live.state", unit.liveGenerating === true, unit.liveGenerating)
+        check("livePromptText formatted", unit.livePromptText === "17.9k", unit.livePromptText)
+        check("liveGeneratedText formatted", unit.liveGeneratedText === "1.2k", unit.liveGeneratedText)
+        check("liveElapsedText formatted", unit.liveElapsedText === "4.6s", unit.liveElapsedText)
+        check("slots from live.slots", unit.activeSlots === 1 && unit.totalSlots === 2,
+              unit.activeSlots + "/" + unit.totalSlots)
+        check("lastTtftText from requests[0].ttft_s", unit.lastTtftText === "270ms", unit.lastTtftText)
+        check("lastHitRateText from requests[0].hit_rate", unit.lastHitRateText === "93%", unit.lastHitRateText)
+        check("lastOutputText from requests[0].output_tokens", unit.lastOutputText === "305", unit.lastOutputText)
+
+        // Back to idle: live strings clear, slots/singles degrade gracefully.
+        unit.applyMetrics({
+            engine: { model: "TestModel" },
+            live: { state: "idle", tok_s: null, prefill_tok_s_mean: null, queued: 0,
+                    prompt_tokens: null, generated: null, elapsed_s: null,
+                    slots: { total: 1, active: 0 } },
+            requests: []
+        })
+        check("idle clears liveGenerating and live strings",
+              unit.liveGenerating === false && unit.livePromptText === ""
+                  && unit.liveGeneratedText === "" && unit.liveElapsedText === "",
+              unit.liveGenerating + "/" + unit.livePromptText)
+        check("no request history clears last-request strings",
+              unit.lastTtftText === "" && unit.lastHitRateText === ""
+                  && unit.lastOutputText === "",
+              unit.lastTtftText + "/" + unit.lastHitRateText)
+        check("single-slot engine reports totalSlots 1", unit.totalSlots === 1, unit.totalSlots)
+
+        // markUnreachable() must clear the popup extras too.
+        unit.markUnreachable("test")
+        check("markUnreachable clears popup extras",
+              unit.quantText === "" && unit.liveGenerating === false
+                  && unit.livePromptText === "" && unit.lastTtftText === ""
+                  && unit.activeSlots === 0 && unit.totalSlots === 0,
+              unit.quantText + "/" + unit.livePromptText + "/" + unit.lastTtftText)
+
         // ---- applyMetrics(): idle engine -> newest request's rates ----
         unit.applyMetrics({
             engine: { model: "TestModel" },
@@ -114,6 +168,10 @@ QtObject {
         check("empty metrics clears engineInfo/contextText",
               unit.engineInfo === "" && unit.contextText === "",
               unit.engineInfo + "/" + unit.contextText)
+        check("empty metrics clears popup extras",
+              unit.quantText === "" && unit.liveGenerating === false
+                  && unit.totalSlots === 0 && unit.lastTtftText === "",
+              unit.quantText + "/" + unit.liveGenerating)
     }
 
     property Timer finale: Timer {
@@ -128,6 +186,14 @@ QtObject {
             check("polled footer fields empty when JSON lacks them",
                   net.engineInfo === "" && net.contextText === "",
                   net.engineInfo + "/" + net.contextText)
+            // The fixture carries quant/slots/last-request fields:
+            check("polled quantText", net.quantText === "NVFP4", net.quantText)
+            check("polled slots", net.activeSlots === 1 && net.totalSlots === 2,
+                  net.activeSlots + "/" + net.totalSlots)
+            check("polled idle: liveGenerating false", net.liveGenerating === false, net.liveGenerating)
+            check("polled TTFT", net.lastTtftText === "270ms", net.lastTtftText)
+            check("polled hit rate", net.lastHitRateText === "93%", net.lastHitRateText)
+            check("polled output tokens", net.lastOutputText === "305", net.lastOutputText)
             check("poll reports unreachable on a dead port", dead.serverReachable === false, dead.serverReachable)
             check("dead port statusText is Stopped", dead.statusText === "Stopped", dead.statusText)
             check("dead port records lastError", dead.lastError.length > 0, dead.lastError)

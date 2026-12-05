@@ -39,6 +39,11 @@ The **full representation avoids nested `ColumnLayout`/`RowLayout` and
 `Repeater` delegates** on purpose. The nested-layout + Repeater pattern
 segfaulted Qt's layout engine (`QGridLayoutEngine` →
 `qmlAttachedPropertiesObject`) when the popup expanded, crashing plasmashell
-(2026-12-01). The popup is now a flat single-level layout with anchor-positioned
-rows and static metric rows (Queued row toggled via `visible:`), keeping the
-same visual design.
+(2026-12-01). The popup is now a flat single-level `ColumnLayout` with
+anchor-positioned rows and static rows toggled via `visible:`: full-width
+metric chips in the Advanced Weather Widget's visual language (rounded rect,
+`textColor` @ 6 %, 36 px tall, dim label left / bold value right) — Prefill /
+Decode, plus Queued when > 0 and Slots when more than one exists; then a
+request group (live Prompt/Generated/Elapsed while generating, otherwise the
+newest request's TTFT/Cache-hit/Output), the run-script selector, Start/Stop,
+and a quiet engine footer ("Basalt <version> · <quant> · ctx <n>").

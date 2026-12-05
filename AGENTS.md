@@ -22,7 +22,7 @@ throughput. Architecture:
   caused it. Exposes `running` / `managed` / `action`. Pidfile is legacy only.
   `BASALT_WIDGET_UNIT` overrides the unit name — a test seam (`tests/toggle_test.sh`).
 - `CMakeLists.txt` — `qt_add_qml_module` (URI `org.kde.basaltwidget`).
-- `tests/` — `poller_test.sh` (27 checks), `panel_size_test.sh` (10 checks),
+- `tests/` — `poller_test.sh` (54 checks), `panel_size_test.sh` (10 checks),
   `toggle_test.sh` (27 checks: C++ lifecycle vs fake systemctl/systemd-run),
   `qml_probe.cpp` (tiny QML runner).
 
@@ -50,7 +50,7 @@ systemctl --user restart plasma-plasmashell.service
 ./tests/toggle_test.sh      # 27 checks: BasaltToggle lifecycle against FAKE systemctl /
                             #           systemd-run + BASALT_WIDGET_UNIT, so the real
                             #           basalt-server.service is never named (asserted)
-./tests/poller_test.sh      # 27 checks: MetricsPoller.qml vs fake /metrics + dead port
+./tests/poller_test.sh      # 54 checks: MetricsPoller.qml vs fake /metrics + dead port
 ./tests/panel_size_test.sh  # 10 checks: CompactRepresentation never paints wider
                             #           than the panel slot it asks for
 ```
@@ -140,6 +140,19 @@ Two further QML warnings that show up in the journal are Plasma's own, not ours
   plasmashell (2026-12-01). Keep the popup a flat single-level layout with
   anchor-positioned rows and static metric rows (Queued row toggled via
   `visible:`).
+- **`fullRepresentation` must be a `ColumnLayout` (or an item whose direct
+  children carry `Layout.*` attached properties).** Plasma's
+  `AppletQuickItem::connectLayoutAttached` walks the representation's direct
+  children for `Layout.preferredWidth/Height` etc. and propagates them to
+  size the popup. An `Item` wrapper around the layout matches nothing, the
+  popup sticks at a stale height, and the journal shows
+  "The fullRepresentation … is not an Item". Diagnosed 2026-12-05.
+- **`Column`/positioner `implicitHeight` collapses to 0 when a child binds
+  its width to the positioner or an ancestor** (Qt 6.12, reproduced headless
+  with `tests/qml_probe.cpp`): the popup's chip stack measured zero and got
+  clipped. Stack conditional chips with a visible-aware y chain
+  (`chipN.y = chipPrev.y + (chipPrev.visible ? rowH : 0)`) and compute the
+  block height from a `chipCount` property instead of a positioner.
 - `qt_add_qml_module` + `QML_ELEMENT` is the whole registration story. The
   generated `*_qmltyperegistrations.cpp` `#include`s type headers **by basename**,
   so `target_include_directories(basalttoggle PRIVATE src)` is required.
