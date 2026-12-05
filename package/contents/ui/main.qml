@@ -145,7 +145,8 @@ PlasmoidItem {
                 anchors.left: dot.right
                 anchors.leftMargin: Kirigami.Units.smallSpacing
                 anchors.top: parent.top
-                width: parent.width - 11 - Kirigami.Units.smallSpacing
+                // Reserve room for the web button on the right.
+                width: parent.width - 11 - Kirigami.Units.smallSpacing - webButton.width
                 text: metrics.serverReachable ? (metrics.modelName || "Basalt") : "Basalt"
                 font.bold: true
                 elide: Text.ElideRight
@@ -157,12 +158,39 @@ PlasmoidItem {
                 anchors.left: dot.right
                 anchors.leftMargin: Kirigami.Units.smallSpacing
                 anchors.top: headerModel.bottom
-                width: parent.width - 11 - Kirigami.Units.smallSpacing
+                width: parent.width - 11 - Kirigami.Units.smallSpacing - webButton.width
                 text: metrics.serverReachable ? metrics.statusText
                     : (root.starting ? "Starting the server…" : "Stopped")
                 font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                 color: popupCol.dimColor
                 elide: Text.ElideRight
+            }
+
+            // Opens Basalt's own web UI (served on the same port as
+            // /metrics) in the default browser. Only shown while the
+            // server is reachable — a dead button on a stopped engine
+            // is just noise.
+            PlasmaComponents.ToolButton {
+                id: webButton
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.topMargin: 2
+                flat: true
+                visible: metrics.serverReachable
+                implicitWidth: 28
+                implicitHeight: 28
+                // Breeze symbolic "open externally" glyph (square with an
+                // arrow breaking out of the corner) — monochrome line art
+                // in the same family as the document-import/export glyphs
+                // in the chips. ("view-web-symbolic" does not exist in
+                // Breeze; it rendered as a fallback icon.)
+                icon.name: "external-link-symbolic"
+                icon.color: Kirigami.Theme.textColor
+                // Attached-property tooltip (PlasmaComponents3 style).
+                PlasmaComponents.ToolTip.text: "Open Basalt's local web interface in your browser."
+                PlasmaComponents.ToolTip.visible: webButton.hovered
+                PlasmaComponents.ToolTip.delay: Kirigami.Units.toolTipDelay
+                onClicked: Qt.openUrlExternally("http://127.0.0.1:" + root.port + "/")
             }
         }
 

@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## v0.4.1 — 2026-12-05
+
+### Added
+
+- **Open-web button** in the popup header (top-right, while the server is
+  reachable): a Breeze `external-link-symbolic` button with a hover tooltip
+  that opens Basalt's local web interface (`http://127.0.0.1:<port>/`) in the
+  default browser.
+
 ## v0.4.0 — 2026-12-05
 
 ### Added
