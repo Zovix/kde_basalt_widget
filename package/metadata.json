@@ -2,15 +2,17 @@
     "KPlugin": {
         "Authors": [
             {
-                "Name": "theely"
+                "Name": "Zovix"
             }
         ],
         "Category": "System Information",
         "Description": "Toggle the Basalt LLM Inference Engine and show live prefill/decode throughput.",
         "Icon": "org.kde.basaltwidget",
         "Id": "org.kde.basaltwidget",
+        "License": "GPL-2.0-or-later",
         "Name": "Basalt LLM Widget",
-        "Version": "0.3.1"
+        "Version": "0.4.0",
+        "Website": "https://github.com/Zovix/kde_basalt_widget"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "KPackageStructure": "Plasma/Applet"

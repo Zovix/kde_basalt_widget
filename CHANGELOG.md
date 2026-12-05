@@ -2,6 +2,31 @@
 
 All notable changes to this project are documented in this file.
 
+## v0.4.0 — 2026-12-05
+
+### Added
+
+- **Rich hover tooltip** (`TooltipContent.qml`, via `Plasmoid.toolTipItem`):
+  status card with model, status line, Prefill/Decode rows, Queued row when
+  busy, a quiet "Basalt <version> · ctx <n>" footer, and a compact down card
+  with the last error.
+- **Popup rework**: full-width metric chips in the Advanced Weather Widget's
+  visual language (rounded, dim label left / bold value right). Chips: Prefill
+  / Decode, Queued when > 0, Slots when more than one exists, plus a request
+  group — live Prompt/Generated/Elapsed while generating, otherwise the newest
+  request's TTFT/Cache-hit/Output and Draft-acc/Draft-len speculative stats.
+  A quiet stats line ("Best <prefill> / <decode> · <n> requests") sits between
+  dividers above the run-script selector.
+- **MetricsPoller**: parses quantisation tag, live token/elapsed stats, slot
+  occupancy, last-request TTFT/hit-rate/output, speculative-decode quality,
+  all-time bests, and history size — all with safe fallbacks.
+- `LICENSE` file (GPL-2.0-or-later); `KPlugin.License` set accordingly.
+
+### Changed
+
+- **About/metadata**: author is now Zovix; Website links to the GitHub repo.
+- Version bumped to 0.4.0.
+
 ## v0.3.1 — 2026-12-03
 
 ### Changed
