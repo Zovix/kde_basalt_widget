@@ -45,5 +45,7 @@ metric chips in the Advanced Weather Widget's visual language (rounded rect,
 `textColor` @ 6 %, 36 px tall, dim label left / bold value right) — Prefill /
 Decode, plus Queued when > 0 and Slots when more than one exists; then a
 request group (live Prompt/Generated/Elapsed while generating, otherwise the
-newest request's TTFT/Cache-hit/Output), the run-script selector, Start/Stop,
+newest request's TTFT/Cache-hit/Output plus Draft-acc/Draft-len speculative
+stats when reported), a quiet stats line ("Best <prefill> / <decode> ·
+<n> requests") between two dividers above the run-script selector, Start/Stop,
 and a quiet engine footer ("Basalt <version> · <quant> · ctx <n>").

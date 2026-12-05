@@ -194,13 +194,21 @@ PlasmoidItem {
                 || metrics.lastHitRateText.length > 0
                 || metrics.lastOutputText.length > 0
             readonly property bool showReq: metrics.liveGenerating || hasLast
+            // Spec chips join the idle group only when the server reports
+            // them (older servers / non-speculative setups have neither).
+            readonly property bool showDraftAcc: hasLast && !metrics.liveGenerating
+                && metrics.lastDraftAccText.length > 0
+            readonly property bool showDraftLen: hasLast && !metrics.liveGenerating
+                && metrics.lastDraftLenText.length > 0
 
             // 36 px chip + 4 px gap per row; keep in sync with the chips'
             // visible: conditions below.
+            readonly property int idleReqCount: hasLast ? 3
+                + (showDraftAcc ? 1 : 0) + (showDraftLen ? 1 : 0) : 0
             readonly property int chipCount: 2
                 + (metrics.queuedRequests > 0 ? 1 : 0)
                 + (metrics.totalSlots > 1 ? 1 : 0)
-                + (showReq ? 3 : 0)
+                + (metrics.liveGenerating ? 3 : idleReqCount)
             implicitHeight: chipCount > 0 ? chipCount * 40 - 4 : 0
 
             // Chip recipe: [10px pad] icon  label  value [10px pad].
@@ -303,10 +311,25 @@ PlasmoidItem {
                 caption: "Output"
                 value: metrics.lastOutputText
             }
+            // Speculative-decode quality of the newest request.
+            MetricChip {
+                id: chipDraftAcc
+                visible: chipBlock.showDraftAcc
+                y: chipOutput.y + (chipOutput.visible ? 40 : 0)
+                caption: "Draft acc"
+                value: metrics.lastDraftAccText
+            }
+            MetricChip {
+                id: chipDraftLen
+                visible: chipBlock.showDraftLen
+                y: chipDraftAcc.y + (chipDraftAcc.visible ? 40 : 0)
+                caption: "Draft len"
+                value: metrics.lastDraftLenText
+            }
             MetricChip {
                 id: chipPrompt
                 visible: metrics.liveGenerating
-                y: chipOutput.y + (chipOutput.visible ? 40 : 0)
+                y: chipDraftLen.y + (chipDraftLen.visible ? 40 : 0)
                 caption: "Prompt"
                 value: metrics.livePromptText
             }
@@ -329,6 +352,45 @@ PlasmoidItem {
         Kirigami.Separator {
             Layout.fillWidth: true
             color: root.emberOrange
+        }
+
+        // ---- all-time bests + history size, quiet ----
+        Text {
+            id: statsRow
+            Layout.fillWidth: true
+            readonly property string bestText: {
+                var parts = []
+                if (metrics.bestPrefillText.length > 0) {
+                    parts.push(metrics.bestPrefillText)
+                }
+                if (metrics.bestDecodeText.length > 0) {
+                    parts.push(metrics.bestDecodeText)
+                }
+                return parts.length > 0 ? ("Best " + parts.join(" / ")) : ""
+            }
+            readonly property string statsText: {
+                var parts = []
+                if (bestText.length > 0) {
+                    parts.push(bestText)
+                }
+                if (metrics.requestCount > 0) {
+                    parts.push(metrics.requestCount + " requests")
+                }
+                return parts.join(" · ")
+            }
+            visible: statsText.length > 0
+            text: statsText
+            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+            color: Qt.alpha(Kirigami.Theme.textColor, 0.4)
+            elide: Text.ElideRight
+        }
+
+        // Second divider, only when the stats line above is shown — the
+        // popup then reads: divider, stats, divider, run-script section.
+        Kirigami.Separator {
+            Layout.fillWidth: true
+            color: root.emberOrange
+            visible: statsRow.statsText.length > 0
         }
 
         // ---- run script selector (session-only, disabled while running) ----

@@ -35,6 +35,15 @@ QtObject {
     property string lastTtftText: ""
     property string lastHitRateText: ""
     property string lastOutputText: ""
+    // Speculative-decode quality of the newest request: acceptance rate
+    // (drafts_accepted/drafts_offered) and mean accepted draft length.
+    property string lastDraftAccText: ""
+    property string lastDraftLenText: ""
+    // All-time bests from the server's `best` block ("" when unknown).
+    property string bestPrefillText: ""
+    property string bestDecodeText: ""
+    // Number of requests in the server's history window.
+    property int requestCount: 0
     // Slot occupancy from live.slots; totalSlots stays 0 when unknown.
     property int activeSlots: 0
     property int totalSlots: 0
@@ -89,6 +98,11 @@ QtObject {
         poller.lastTtftText = ""
         poller.lastHitRateText = ""
         poller.lastOutputText = ""
+        poller.lastDraftAccText = ""
+        poller.lastDraftLenText = ""
+        poller.bestPrefillText = ""
+        poller.bestDecodeText = ""
+        poller.requestCount = 0
         poller.activeSlots = 0
         poller.totalSlots = 0
         poller.statusText = "Stopped"
@@ -139,16 +153,37 @@ QtObject {
         poller.liveElapsedText = poller.formatSeconds(live.elapsed_s)
 
         // Newest completed request, if the history carries one.
+        var offered = newest ? newest.drafts_offered : null
+        var accepted = newest ? newest.drafts_accepted : null
         if (newest) {
             poller.lastTtftText = poller.formatSeconds(newest.ttft_s)
             poller.lastHitRateText = (typeof newest.hit_rate === "number")
                 ? Math.round(newest.hit_rate * 100) + "%" : ""
             poller.lastOutputText = poller.formatCount(newest.output_tokens)
+            // Speculative decoding: acceptance = accepted/offered drafts.
+            poller.lastDraftAccText = (typeof offered === "number" && offered > 0
+                    && typeof accepted === "number")
+                ? Math.round(accepted / offered * 100) + "%" : ""
+            poller.lastDraftLenText = (typeof newest.draft_len === "number"
+                    && newest.draft_len > 0)
+                ? newest.draft_len.toFixed(1) + "\u00d7" : ""
         } else {
             poller.lastTtftText = ""
             poller.lastHitRateText = ""
             poller.lastOutputText = ""
+            poller.lastDraftAccText = ""
+            poller.lastDraftLenText = ""
         }
+
+        // All-time bests and history size.
+        var best = data.best || {}
+        var bestPrefill = best.prefill && best.prefill.tok_s
+        var bestDecode = best.decode && best.decode.tok_s
+        poller.bestPrefillText = (typeof bestPrefill === "number")
+            ? poller.formatRate(bestPrefill) : ""
+        poller.bestDecodeText = (typeof bestDecode === "number")
+            ? poller.formatRate(bestDecode) : ""
+        poller.requestCount = requests.length
 
         // Slot occupancy.
         var slots = live.slots || {}

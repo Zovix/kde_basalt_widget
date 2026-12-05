@@ -22,7 +22,7 @@ throughput. Architecture:
   caused it. Exposes `running` / `managed` / `action`. Pidfile is legacy only.
   `BASALT_WIDGET_UNIT` overrides the unit name — a test seam (`tests/toggle_test.sh`).
 - `CMakeLists.txt` — `qt_add_qml_module` (URI `org.kde.basaltwidget`).
-- `tests/` — `poller_test.sh` (54 checks), `panel_size_test.sh` (10 checks),
+- `tests/` — `poller_test.sh` (66 checks), `panel_size_test.sh` (10 checks),
   `toggle_test.sh` (27 checks: C++ lifecycle vs fake systemctl/systemd-run),
   `qml_probe.cpp` (tiny QML runner).
 
@@ -50,7 +50,7 @@ systemctl --user restart plasma-plasmashell.service
 ./tests/toggle_test.sh      # 27 checks: BasaltToggle lifecycle against FAKE systemctl /
                             #           systemd-run + BASALT_WIDGET_UNIT, so the real
                             #           basalt-server.service is never named (asserted)
-./tests/poller_test.sh      # 54 checks: MetricsPoller.qml vs fake /metrics + dead port
+./tests/poller_test.sh      # 66 checks: MetricsPoller.qml vs fake /metrics + dead port
 ./tests/panel_size_test.sh  # 10 checks: CompactRepresentation never paints wider
                             #           than the panel slot it asks for
 ```

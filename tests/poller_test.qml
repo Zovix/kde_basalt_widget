@@ -121,6 +121,27 @@ QtObject {
         check("lastHitRateText from requests[0].hit_rate", unit.lastHitRateText === "93%", unit.lastHitRateText)
         check("lastOutputText from requests[0].output_tokens", unit.lastOutputText === "305", unit.lastOutputText)
 
+        // ---- applyMetrics(): spec-decode quality + bests + history size ----
+        unit.applyMetrics({
+            engine: { model: "TestModel" },
+            live: { state: "idle", tok_s: null, prefill_tok_s_mean: null, queued: 0 },
+            requests: [{ drafts_offered: 543, drafts_accepted: 371, draft_len: 2.31 }],
+            best: { prefill: { tok_s: 10155.1 }, decode: { tok_s: 372.0 } }
+        })
+        check("draft acceptance = accepted/offered", unit.lastDraftAccText === "68%", unit.lastDraftAccText)
+        check("draft length formatted", unit.lastDraftLenText === "2.3\u00d7", unit.lastDraftLenText)
+        check("bestPrefillText from best.prefill.tok_s", unit.bestPrefillText === "10.2k t/s", unit.bestPrefillText)
+        check("bestDecodeText from best.decode.tok_s", unit.bestDecodeText === "372 t/s", unit.bestDecodeText)
+        check("requestCount from requests length", unit.requestCount === 1, unit.requestCount)
+
+        // Missing best/draft fields must degrade to empty strings, not throw.
+        unit.applyMetrics({ engine: { model: "TestModel" }, live: { state: "idle" }, requests: [] })
+        check("missing best/draft fields clear to empty",
+              unit.bestPrefillText === "" && unit.bestDecodeText === ""
+                  && unit.lastDraftAccText === "" && unit.lastDraftLenText === ""
+                  && unit.requestCount === 0,
+              unit.bestPrefillText + "/" + unit.lastDraftAccText + "/" + unit.requestCount)
+
         // Back to idle: live strings clear, slots/singles degrade gracefully.
         unit.applyMetrics({
             engine: { model: "TestModel" },
@@ -146,6 +167,11 @@ QtObject {
                   && unit.livePromptText === "" && unit.lastTtftText === ""
                   && unit.activeSlots === 0 && unit.totalSlots === 0,
               unit.quantText + "/" + unit.livePromptText + "/" + unit.lastTtftText)
+        check("markUnreachable clears bests/drafts/requests",
+              unit.bestPrefillText === "" && unit.bestDecodeText === ""
+                  && unit.lastDraftAccText === "" && unit.lastDraftLenText === ""
+                  && unit.requestCount === 0,
+              unit.bestPrefillText + "/" + unit.lastDraftAccText + "/" + unit.requestCount)
 
         // ---- applyMetrics(): idle engine -> newest request's rates ----
         unit.applyMetrics({
@@ -194,6 +220,11 @@ QtObject {
             check("polled TTFT", net.lastTtftText === "270ms", net.lastTtftText)
             check("polled hit rate", net.lastHitRateText === "93%", net.lastHitRateText)
             check("polled output tokens", net.lastOutputText === "305", net.lastOutputText)
+            check("polled draft acceptance", net.lastDraftAccText === "68%", net.lastDraftAccText)
+            check("polled draft length", net.lastDraftLenText === "2.3\u00d7", net.lastDraftLenText)
+            check("polled best prefill", net.bestPrefillText === "10.2k t/s", net.bestPrefillText)
+            check("polled best decode", net.bestDecodeText === "372 t/s", net.bestDecodeText)
+            check("polled request count", net.requestCount === 1, net.requestCount)
             check("poll reports unreachable on a dead port", dead.serverReachable === false, dead.serverReachable)
             check("dead port statusText is Stopped", dead.statusText === "Stopped", dead.statusText)
             check("dead port records lastError", dead.lastError.length > 0, dead.lastError)

@@ -14,7 +14,7 @@ CXXFLAGS="${CXXFLAGS:-$(pkg-config --cflags Qt6Qml Qt6Gui 2>/dev/null || echo '-
 LDFLAGS="${LDFLAGS:-$(pkg-config --libs Qt6Qml Qt6Gui 2>/dev/null || echo '-lQt6Qml -lQt6Gui -lQt6Core')}"
 c++ -fPIC -O0 "$ROOT/qml_probe.cpp" -o "$OUT/qml_probe" $CXXFLAGS $LDFLAGS
 
-FIXTURE='{"engine":{"model":"FixtureModel-9","quant":"NVFP4"},"live":{"state":"idle","tok_s":null,"prefill_tok_s_mean":null,"queued":0,"prompt_tokens":null,"generated":null,"elapsed_s":null,"slots":{"total":2,"active":1}},"requests":[{"decode_tok_s":66.0,"prompt_tokens":500,"reused":100,"prompt_ms":400,"ttft_s":0.27,"hit_rate":0.925,"output_tokens":305}]}'
+FIXTURE='{"engine":{"model":"FixtureModel-9","quant":"NVFP4"},"live":{"state":"idle","tok_s":null,"prefill_tok_s_mean":null,"queued":0,"prompt_tokens":null,"generated":null,"elapsed_s":null,"slots":{"total":2,"active":1}},"requests":[{"decode_tok_s":66.0,"prompt_tokens":500,"reused":100,"prompt_ms":400,"ttft_s":0.27,"hit_rate":0.925,"output_tokens":305,"drafts_offered":543,"drafts_accepted":371,"draft_len":2.31}],"best":{"prefill":{"tok_s":10155.1},"decode":{"tok_s":372.0}}}'
 
 python3 -c 'import http.server, json, sys
 port = int(sys.argv[1])
